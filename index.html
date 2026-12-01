@@ -98,6 +98,9 @@ table.board{border-collapse:separate;border-spacing:0;font-size:14px;min-width:1
 .board th,.board td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);border-right:1px solid #eef1f3;white-space:nowrap;min-width:48px}
 .board .sticky{position:sticky;left:0;z-index:2;background:#fff;text-align:left;min-width:120px;max-width:150px;overflow:hidden;text-overflow:ellipsis;box-shadow:1px 0 0 var(--line);font-weight:600}
 .board tr.ton th{background:var(--yellow);font-weight:700}
+.board .sticky.c1{width:120px;min-width:120px;max-width:120px}
+.board .sticky.c2{left:120px;width:42px;min-width:42px;max-width:42px;text-align:center;padding:8px 2px}
+.board td.hokd{color:var(--red);font-weight:800;font-size:13px}
 .board tr.names th{background:var(--tan);font-weight:700}
 .board tr.names th.sticky{color:#b3261e;font-size:13px}
 .board tbody tr:active td{background:#f2f8f4}
@@ -145,6 +148,11 @@ textarea.inp{height:auto;min-height:64px;padding:10px 12px;resize:vertical}
 .cust-chip div{flex:1;min-width:0}
 .cust-chip small{display:block;color:#3e6b52;font-size:13px}
 .link{border:0;background:none;color:var(--blue);font-weight:700}
+.hokd-pick{display:flex;gap:8px}
+.hokd-pick button{flex:1;height:44px;border-radius:12px;border:1.5px solid #e3c4c1;background:#fff;color:var(--red);font-weight:800;font-size:16px}
+.hokd-pick button.on{background:var(--red);border-color:var(--red);color:#fff}
+.badge.hk{background:var(--red-soft);color:var(--red)}
+.ginfo{font-size:12px;color:#8a6d00;margin-top:2px}
 
 /* Order product rows */
 .sec-t{font-weight:700;margin:16px 0 6px;font-size:15px}
@@ -478,22 +486,23 @@ function renderDon() {
     <div class="stat"><b>${money(totalMoney)}</b><span>tổng tiền hóa đơn</span></div></div><div id="thieuBox"></div>`;
 
   h += `<div class="board-wrap"><table class="board"><thead>
-    <tr class="ton"><th class="sticky">Tồn đầu ngày</th>${ps.map(p => `<th>${fq0(d.tonDau[p.id])}</th>`).join('')}<th></th></tr>
-    <tr class="names"><th class="sticky">${esc(dayLabel(S.date))}</th>${ps.map(p => `<th>${esc(p.ten)}<br><small class="muted" style="font-weight:500">${esc(p.donVi)}</small></th>`).join('')}<th>Tiền</th></tr>
+    <tr class="ton"><th class="sticky c1">Tồn đầu ngày</th><th class="sticky c2"></th>${ps.map(p => `<th>${fq0(d.tonDau[p.id])}</th>`).join('')}<th></th></tr>
+    <tr class="names"><th class="sticky c1">${esc(dayLabel(S.date))}</th><th class="sticky c2">Hộ</th>${ps.map(p => `<th>${esc(p.ten)}<br><small class="muted" style="font-weight:500">${esc(p.donVi)}</small></th>`).join('')}<th>Tiền</th></tr>
     </thead><tbody>`;
   orders.forEach(o => {
     const m = {};
     o.items.forEach(it => m[it.spId] = (m[it.spId] || 0) + num(it.soLuong));
     const c = custById(o.khachId);
-    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky"><div class="cn">${esc(o.tenKhach)}</div>${c && c.diaChi ? `<small>${esc(c.diaChi)}</small>` : ''}</td>
+    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky c1"><div class="cn">${esc(o.tenKhach)}</div>${c && c.diaChi ? `<small>${esc(c.diaChi)}</small>` : ''}</td>
+      <td class="sticky c2 hokd">${esc(o.hoKD || '')}</td>
       ${ps.map(p => `<td>${fq(m[p.id])}</td>`).join('')}<td class="mcell">${money(o.tongTien)}</td></tr>`;
   });
-  if (!orders.length) h += `<tr><td class="sticky muted" style="font-weight:500">Chưa có đơn</td>${ps.map(() => '<td></td>').join('')}<td></td></tr>`;
+  if (!orders.length) h += `<tr><td class="sticky c1 muted" style="font-weight:500">Chưa có đơn</td><td class="sticky c2"></td>${ps.map(() => '<td></td>').join('')}<td></td></tr>`;
   h += `</tbody><tfoot>
-    <tr class="sum"><th class="sticky">Tổng đi</th>${ps.map(p => `<td>${fq0(di[p.id])}</td>`).join('')}<td></td></tr>
-    <tr><th class="sticky">Dư / Thiếu</th>${ps.map(p => { const v = r3(num(d.tonDau[p.id]) - di[p.id]); return `<td class="${v < 0 ? 'neg' : ''}">${fq0(v)}</td>`; }).join('')}<td></td></tr>
-    <tr><th class="sticky">Ra mẻ / Nhập</th>${ps.map(p => `<td><input class="qin" inputmode="decimal" data-nhap="${esc(p.id)}" value="${qIn(S.nhapDraft[p.id])}" placeholder="0"></td>`).join('')}<td></td></tr>
-    <tr class="toncuoi"><th class="sticky">Tồn cuối ngày</th>${ps.map(p => `<td data-tc="${esc(p.id)}"></td>`).join('')}<td></td></tr>
+    <tr class="sum"><th class="sticky c1">Tổng đi</th><th class="sticky c2"></th>${ps.map(p => `<td>${fq0(di[p.id])}</td>`).join('')}<td></td></tr>
+    <tr><th class="sticky c1">Dư / Thiếu</th><th class="sticky c2"></th>${ps.map(p => { const v = r3(num(d.tonDau[p.id]) - di[p.id]); return `<td class="${v < 0 ? 'neg' : ''}">${fq0(v)}</td>`; }).join('')}<td></td></tr>
+    <tr><th class="sticky c1">Ra mẻ / Nhập</th><th class="sticky c2"></th>${ps.map(p => `<td><input class="qin" inputmode="decimal" data-nhap="${esc(p.id)}" value="${qIn(S.nhapDraft[p.id])}" placeholder="0"></td>`).join('')}<td></td></tr>
+    <tr class="toncuoi"><th class="sticky c1">Tồn cuối ngày</th><th class="sticky c2"></th>${ps.map(p => `<td data-tc="${esc(p.id)}"></td>`).join('')}<td></td></tr>
     </tfoot></table></div>
     <p class="hint">Chạm vào tên khách để sửa đơn / xuất hóa đơn. Nhập "Ra mẻ / Nhập" rồi bấm Lưu. Ô đỏ = tồn cuối dưới 5.</p>`;
   main().innerHTML = h;
@@ -540,8 +549,8 @@ function orderMenu(id) {
 /* ---- Form đơn hàng ---- */
 function openOrderForm(o) {
   S.form = o
-    ? { id: o.id, khachId: o.khachId, tenKhach: o.tenKhach, phiShip: num(o.phiShip), slThungXop: num(o.slThungXop), giaThungXop: num(o.giaThungXop), ghiChu: o.ghiChu || '', items: {}, orig: {} }
-    : { id: '', khachId: '', tenKhach: '', phiShip: 0, slThungXop: 0, giaThungXop: 0, ghiChu: '', items: {}, orig: {} };
+    ? { id: o.id, ngay: o.ngay, hoKD: o.hoKD || '', khachId: o.khachId, tenKhach: o.tenKhach, phiShip: num(o.phiShip), slThungXop: num(o.slThungXop), giaThungXop: num(o.giaThungXop), ghiChu: o.ghiChu || '', items: {}, orig: {} }
+    : { id: '', ngay: S.date, hoKD: '', khachId: '', tenKhach: '', phiShip: 0, slThungXop: 0, giaThungXop: 0, ghiChu: '', items: {}, orig: {} };
   activeProducts().forEach(p => S.form.items[p.id] = { sl: 0, gia: num(p.giaBan) });
   if (o) o.items.forEach(it => { S.form.items[it.spId] = { sl: num(it.soLuong), gia: num(it.giaBan), tenSp: it.tenSp }; S.form.orig[it.spId] = num(it.soLuong); });
   S.custQuery = '';
@@ -563,7 +572,9 @@ function renderOrderForm() {
     body += `<label class="lbl">Chọn khách hàng</label><input class="inp" id="custSearch" placeholder="Tìm tên, SĐT, địa chỉ…" value="${esc(S.custQuery)}" autocomplete="off">
       <div class="pick-list" id="custList">${custListHtml()}</div>`;
   } else {
-    body += `<div class="cust-chip"><div><b>${esc(f.tenKhach)}</b><small>${esc(c ? [c.sdt, c.diaChi].filter(Boolean).join(' · ') : '')}</small></div>${f.id ? '' : '<button class="link" data-act="changeCust">Đổi</button>'}</div>`;
+    body += `<div class="cust-chip"><div><b>${esc(f.tenKhach)}</b><small>${esc(c ? [c.sdt, c.diaChi].filter(Boolean).join(' · ') : '')}</small></div>${f.id ? '' : '<button class="link" data-act="changeCust">Đổi</button>'}</div>
+      <label class="lbl">Hộ kinh doanh</label>${hoKDPicker(f.hoKD, 'pickHoKD')}
+      <label class="lbl">Ngày đơn</label><input class="inp" type="date" id="fNgay" value="${esc(f.ngay)}">`;
     const list = activeProducts().slice();
     Object.keys(f.items).forEach(id => { if (!list.find(p => p.id === id) && num(f.items[id].sl) > 0) list.push(pm[id] || { id, ten: f.items[id].tenSp || id, donVi: '' }); });
     body += `<div class="sec-t">Sản phẩm</div>`;
@@ -607,10 +618,16 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
+const HO_KD = ['LN', 'KD', 'TM'];
+const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
+function hoKDPicker(cur, act) {
+  return `<div class="hokd-pick">${HO_KD.map(k => `<button type="button" class="${cur === k ? 'on' : ''}" data-act="${act}" data-k="${k}">${k}</button>`).join('')}</div>`;
+}
+
 function pickCustomer(id) {
   const c = custById(id); if (!c) return;
   const f = S.form;
-  f.khachId = c.id; f.tenKhach = c.ten;
+  f.khachId = c.id; f.tenKhach = c.ten; f.hoKD = c.hoKD || f.hoKD || '';
   f.phiShip = num(c.phiShip); f.giaThungXop = num(c.giaThungXop);
   f.slThungXop = num(c.giaThungXop) > 0 ? 1 : 0;
   renderOrderForm();
@@ -621,14 +638,17 @@ async function saveOrder(btn, withInv) {
   if (!f.khachId) return toast('Chưa chọn khách hàng', true);
   const items = Object.keys(f.items).filter(k => num(f.items[k].sl) > 0).map(k => ({ spId: k, soLuong: r3(num(f.items[k].sl)), giaBan: num(f.items[k].gia) }));
   if (!items.length && !num(f.slThungXop)) return toast('Đơn chưa có sản phẩm', true);
-  const order = { id: f.id, ngay: S.date, khachId: f.khachId, tenKhach: f.tenKhach, phiShip: f.phiShip, slThungXop: f.slThungXop, giaThungXop: f.giaThungXop, ghiChu: f.ghiChu, items };
+  if (!f.ngay) return toast('Chưa chọn ngày đơn', true);
+  const order = { id: f.id, ngay: f.ngay, hoKD: f.hoKD, khachId: f.khachId, tenKhach: f.tenKhach, phiShip: f.phiShip, slThungXop: f.slThungXop, giaThungXop: f.giaThungXop, ghiChu: f.ghiChu, items };
   document.querySelectorAll('[data-act="saveOrder"]').forEach(b => b.disabled = true);
   try {
     const saved = await api('saveOrder', { order });
     const keepNhap = S.nhapDirty ? Object.assign({}, S.nhapDraft) : null;
     await loadDay(true);
     if (keepNhap) { S.nhapDraft = keepNhap; S.nhapDirty = true; showSaveBar('Lưu nhập kho', saveNhap); }
-    closeSheet(); render(); toast('Đã lưu đơn');
+    closeSheet(); render();
+    if (saved.ngay !== S.date) { toast('Đã chuyển đơn sang ngày ' + dmy(saved.ngay)); return; }
+    toast('Đã lưu đơn');
     if (withInv) showInvoice(saved.id);
   } catch (e) {
     toast(e.message, true);
@@ -665,11 +685,15 @@ function drawInvoice(o) {
     if (draw) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, ctx.canvas.height / SC); }
 
     let y = P;
-    wrap(st.tenCuaHang, W - 2 * P, 26, 1).forEach(l => { y += 30; T(l, P, y, { s: 26, b: 1, c: BLUE }); });
-    wrap('Địa chỉ: ' + st.diaChiCuaHang, W - 2 * P, 21, 1).forEach(l => { y += 30; T(l, P, y, { s: 21, b: 1, c: BLUE }); });
-    y += 30; T('Điện thoại: ' + st.sdtCuaHang, P, y, { s: 21, b: 1, c: BLUE });
+    // Hộ LN và TM: ẩn thông tin người bán trên hóa đơn
+    const showShop = !HO_KD_AN_THONG_TIN.includes(o.hoKD);
+    if (showShop) {
+      wrap(st.tenCuaHang, W - 2 * P, 26, 1).forEach(l => { y += 30; T(l, P, y, { s: 26, b: 1, c: BLUE }); });
+      wrap('Địa chỉ: ' + st.diaChiCuaHang, W - 2 * P, 21, 1).forEach(l => { y += 30; T(l, P, y, { s: 21, b: 1, c: BLUE }); });
+      y += 30; T('Điện thoại: ' + st.sdtCuaHang, P, y, { s: 21, b: 1, c: BLUE });
+    }
 
-    y += 66; T('HÓA ĐƠN', W / 2, y, { s: 42, b: 1, c: BLUE, a: 'center' });
+    y += showShop ? 66 : 20; T('HÓA ĐƠN', W / 2, y, { s: 42, b: 1, c: BLUE, a: 'center' });
     y += 24;
     setF(24, 1); const dw = ctx.measureText(dateStr).width + 48;
     if (draw) { ctx.strokeStyle = '#c9d3db'; ctx.lineWidth = 1; ctx.strokeRect(W / 2 - dw / 2, y, dw, 44); }
@@ -768,17 +792,18 @@ function renderLoTrinh() {
   if (!stops.length) { main().innerHTML = `<div class="empty">Chưa có đơn nào trong ngày này.</div>`; return; }
   const valid = stops.filter(s => s.addr);
   let h = `<div class="card"><div class="muted" style="font-size:13px">Điểm xuất phát</div><b>${esc(origin)}</b>
-    ${S.route.info ? `<div class="alert green" style="margin:10px 0 0">Tổng quãng đường ~ <b>${S.route.info.km} km</b> · khoảng <b>${Math.floor(S.route.info.phut / 60)}g ${S.route.info.phut % 60}p</b> (đi và quay về)</div>` : ''}
+    ${S.route.info ? `<div class="alert green" style="margin:10px 0 0">Tổng quãng đường ~ <b>${S.route.info.km} km</b> · khoảng <b>${Math.floor(S.route.info.phut / 60)}g ${S.route.info.phut % 60}p</b> (đi 1 chiều, không quay về)</div>` : ''}
     <div class="btn-row" style="margin-top:12px"><button class="btn" data-act="optimize" ${valid.length < 2 ? 'disabled' : ''}>✨ Tự sắp xếp tiện đường</button></div></div>`;
   stops.forEach((s, i) => {
-    const names = s.orders.map(x => x.o.tenKhach).join(' · ');
+    const names = s.orders.map(x => esc(x.o.tenKhach) + (x.o.hoKD ? ` <span class="badge hk">${esc(x.o.hoKD)}</span>` : '')).join(' · ');
     const items = s.orders.map(x => x.o.items.filter(it => num(it.soLuong) > 0).map(it => `${esc((pm[it.spId] || {}).ten || it.tenSp)} ${fq(it.soLuong)}`).join(', ')).join(' | ');
     const phones = s.orders.map(x => x.c.sdt).filter(Boolean);
     const gx = s.guiXe ? s.orders[0].c : null;
     h += `<div class="stop ${s.addr ? '' : 'noaddr'}"><div class="num">${i + 1}</div><div class="sb">
-      <div class="sname">${esc(names)} ${gx ? '<span class="badge">Gửi xe</span>' : ''}</div>
+      <div class="sname">${names} ${gx ? '<span class="badge">Gửi xe</span>' : ''}</div>
       <div class="saddr">${s.addr ? esc(s.addr) : '<span class="low-txt">Chưa có địa chỉ – thêm trong Danh mục › Khách hàng</span>'}</div>
       ${gx ? `<div class="saddr">${esc([gx.nhaXe, gx.sdtNhaXe, gx.viTriXe].filter(Boolean).join(' · '))}</div>` : ''}
+      ${s.gaddr ? `<div class="ginfo">📌 Google hiểu là: ${esc(s.gaddr)}</div>` : ''}
       <div class="sitems">${items}</div>
       <div class="sacts">${phones.map(p => `<a href="tel:${esc(String(p).replace(/[^\d+]/g, ''))}">📞 ${esc(p)}</a>`).join('')}
         ${s.addr ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.addr)}" target="_blank" rel="noopener">🧭 Chỉ đường</a>` : ''}</div>
@@ -808,6 +833,7 @@ async function saveRoute() {
 async function optimizeRoute() {
   const stops = S.route.stops, valid = stops.filter(s => s.addr), noAddr = stops.filter(s => !s.addr);
   const res = await api('optimizeRoute', { stops: valid.map(s => s.addr) });
+  (res.diaChiGoogle || []).forEach((g, i) => { if (valid[i]) valid[i].gaddr = g; });
   S.route.stops = res.order.map(i => valid[i]).concat(noAddr);
   S.route.info = res;
   await saveRoute();
@@ -1006,7 +1032,7 @@ function customerListHtml() {
   const list = S.master.customers.filter(c => !q || norm(c.ten + ' ' + c.sdt + ' ' + c.diaChi).includes(q))
     .sort((a, b) => String(a.ten).localeCompare(String(b.ten), 'vi'));
   if (!list.length) return `<div class="empty">Chưa có khách hàng</div>`;
-  return list.map(c => `<div class="li" data-act="editCustomer" data-id="${esc(c.id)}"><div class="mid"><b>${esc(c.ten)} ${truthy(c.guiXe) ? '<span class="badge">Gửi xe</span>' : ''}</b>
+  return list.map(c => `<div class="li" data-act="editCustomer" data-id="${esc(c.id)}"><div class="mid"><b>${esc(c.ten)} ${c.hoKD ? `<span class="badge hk">${esc(c.hoKD)}</span>` : ''} ${truthy(c.guiXe) ? '<span class="badge">Gửi xe</span>' : ''}</b>
     <small>${esc([c.sdt, c.diaChi].filter(Boolean).join(' · ') || '—')}</small></div>
     <div class="rt">${money(c.phiShip)}<small>ship · xốp ${money(c.giaThungXop)}</small></div></div>`).join('');
 }
@@ -1059,6 +1085,7 @@ function openCustomerForm(id, preset) {
     <label class="lbl">Tên khách hàng *</label><input class="inp" id="cTen" value="${esc(c.ten)}">
     <label class="lbl">Địa chỉ (ghi đầy đủ phường, quận, tỉnh để Google Maps tìm đúng)</label><textarea class="inp" id="cDc" rows="2">${esc(c.diaChi)}</textarea>
     <label class="lbl">Số điện thoại</label><input class="inp" id="cSdt" type="tel" value="${esc(c.sdt)}">
+    <label class="lbl">Hộ kinh doanh mặc định (tự chọn sẵn khi tạo đơn)</label>${hoKDPicker(c.hoKD || '', 'pickHoKD')}
     <div class="row2"><div><label class="lbl">Phí ship (khách trả)</label><input class="inp money" inputmode="numeric" id="cShip" value="${moneyIn(c.phiShip)}" placeholder="0"></div>
     <div><label class="lbl">Giá thùng xốp</label><input class="inp money" inputmode="numeric" id="cTx" value="${moneyIn(c.giaThungXop)}" placeholder="0"></div></div>
     <label class="lbl">Ghi chú</label><textarea class="inp" id="cNote" rows="2">${esc(c.ghiChu)}</textarea>
@@ -1076,7 +1103,8 @@ function openCustomerForm(id, preset) {
 async function saveCustomerForm(id, btn) {
   const customer = { id: id || '', ten: $('#cTen').value.trim(), diaChi: $('#cDc').value.trim(), sdt: $('#cSdt').value.trim(),
     phiShip: parseMoney($('#cShip').value), giaThungXop: parseMoney($('#cTx').value), ghiChu: $('#cNote').value.trim(),
-    guiXe: $('#cGx').checked, nhaXe: $('#cNx').value.trim(), sdtNhaXe: $('#cNxSdt').value.trim(), viTriXe: $('#cVt').value.trim(), diemGiao: $('#cDg').value.trim() };
+    guiXe: $('#cGx').checked, nhaXe: $('#cNx').value.trim(), sdtNhaXe: $('#cNxSdt').value.trim(), viTriXe: $('#cVt').value.trim(), diemGiao: $('#cDg').value.trim(),
+    hoKD: (document.querySelector('#sheet .hokd-pick button.on') || { dataset: {} }).dataset.k || '' };
   if (!customer.ten) return toast('Chưa nhập tên khách hàng', true);
   btn.disabled = true;
   try {
@@ -1120,6 +1148,12 @@ const ACT = {
     run(async () => { await api('deleteOrder', { id: o.id }); await loadDay(true); closeSheet(); render(); toast('Đã xóa đơn'); });
   },
   pickCust: el => pickCustomer(el.dataset.id),
+  pickHoKD: el => {
+    const on = !el.classList.contains('on');
+    el.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+    el.classList.toggle('on', on);
+    if (S.form && el.closest('#sheet') && !$('#cTen')) S.form.hoKD = on ? el.dataset.k : '';
+  },
   changeCust: () => { S.form.khachId = ''; S.form.tenKhach = ''; renderOrderForm(); },
   newCustFromOrder: () => { custReturnToOrder = true; const keep = S.form; openCustomerForm('', { ten: S.custQuery }); S.form = keep; },
   step: el => {
@@ -1205,6 +1239,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'datePick' && e.target.value) goDate(e.target.value);
   if (e.target.id === 'cGx') $('#gxBox').classList.toggle('hidden', !e.target.checked);
+  if (e.target.id === 'fNgay' && S.form) S.form.ngay = e.target.value;
 });
 
 // Chọn sẵn nội dung ô số khi chạm vào để gõ đè nhanh
