@@ -93,28 +93,32 @@ nav.tabs button.on{color:var(--pri)}
 .chip{background:#fff;border-radius:20px;padding:3px 10px;font-weight:600;font-size:13px;border:1px solid #f3c2bd}
 
 /* Board (ảnh 1) */
-.board-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:var(--r);border:1px solid var(--line);margin-bottom:12px}
-table.board{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100%}
-.board th,.board td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);border-right:1px solid #eef1f3;white-space:nowrap;min-width:48px}
-.board .sticky{position:sticky;left:0;z-index:2;background:#fff;text-align:left;min-width:120px;max-width:150px;overflow:hidden;text-overflow:ellipsis;box-shadow:1px 0 0 var(--line);font-weight:600}
+.board-wrap{overflow:auto;max-height:calc(100dvh - 190px);-webkit-overflow-scrolling:touch;background:#fff;border-radius:var(--r);border:1px solid var(--line);margin-bottom:12px}
+table.board{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+.board th,.board td{padding:3px 3px;text-align:center;border-bottom:1px solid var(--line);border-right:1px solid #eef1f3;white-space:nowrap;min-width:34px;line-height:1.2}
+.board .sticky{position:sticky;left:0;z-index:2;background:#fff;text-align:left;min-width:92px;max-width:120px;overflow:hidden;text-overflow:ellipsis;box-shadow:1px 0 0 var(--line);font-weight:600}
 .board tr.ton th{background:var(--yellow);font-weight:700}
-.board .sticky.c1{width:120px;min-width:120px;max-width:120px;white-space:normal;line-height:1.25}
-.board .c1 .cn,.board .c1 small{display:block;width:106px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.board .sticky.c2{left:120px;width:42px;min-width:42px;max-width:42px;text-align:center;padding:8px 2px}
-.board td.hokd{color:var(--red);font-weight:800;font-size:13px}
-.board tr.names th{background:var(--tan);font-weight:700}
-.board tr.names th.sticky{color:#b3261e;font-size:13px}
+.board .sticky.c1{width:92px;min-width:92px;max-width:92px;white-space:normal;line-height:1.2}
+.board .c1 .cn,.board .c1 small{display:block;width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .sticky.c2{left:92px;width:30px;min-width:30px;max-width:30px;text-align:center;padding:3px 1px}
+.board td.hokd{color:var(--red);font-weight:800;font-size:12px}
+/* Cố định 2 dòng đầu (Tồn đầu + Tên SP) khi cuộn bảng */
+.board thead th{position:sticky;top:0;z-index:3}
+.board thead th.sticky{z-index:4}
+.board tr.names th{background:var(--tan);font-weight:700;top:var(--namesTop,22px);white-space:normal;max-width:64px;font-size:12px;box-shadow:0 1px 0 var(--line)}
+.board tr.names th small{font-size:10px}
+.board tr.names th.sticky{color:#b3261e;font-size:12px;max-width:92px}
 .board tbody tr:active td{background:#f2f8f4}
 .board tbody td.sticky .cn{overflow:hidden;text-overflow:ellipsis}
-.board tbody td.sticky small{display:block;font-weight:500;color:var(--muted);font-size:12px}
-.board td.mcell{font-size:13px;color:var(--muted);text-align:right}
+.board tbody td.sticky small{display:block;font-weight:500;color:var(--muted);font-size:11px}
+.board td.mcell{font-size:12px;color:var(--muted);text-align:right}
 .board tfoot th,.board tfoot td{background:#f7f8fa}
 .board tfoot th.sticky{background:#eef1f4}
 .board tr.sum td{font-weight:700}
 .board tfoot tr.gh th,.board tfoot tr.gh td{background:var(--yellow);font-weight:700;border-top:2px solid #e9d77a}
 .board tfoot tr.gh td.low{background:#e5483b;color:#fff}
-.board tfoot tr.sub td{font-size:13px}
-.board tfoot tr.sub th.c2{font-size:13px}
+.board tfoot tr.sub td{font-size:12px}
+.board tfoot tr.sub th.c2{font-size:12px}
 .board tfoot tr.sub th.c2 small{font-size:10px;color:var(--muted);font-weight:600}
 .board td.lowtxt{color:var(--red);font-weight:700}
 .board th.hokd{color:var(--red);font-weight:800}
@@ -125,7 +129,7 @@ table.board{border-collapse:separate;border-spacing:0;font-size:14px;min-width:1
 .kk-row .cn small{font-weight:500;color:var(--muted)}
 .kk-row .cn .ginfo{display:block}
 .kk-row input{height:40px;border:1px solid #cfd8de;border-radius:10px;text-align:center;width:100%;background:#fff}
-.board input.qin{width:52px;height:34px;border:1px solid #cfd8de;border-radius:8px;text-align:center;background:#fff;padding:0 2px}
+.board input.qin{width:42px;height:28px;border:1px solid #cfd8de;border-radius:6px;text-align:center;background:#fff;padding:0 1px}
 
 /* Bottom sheet */
 #scrim{position:fixed;inset:0;background:rgba(15,25,35,.38);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
@@ -551,6 +555,8 @@ function renderDon() {
     </tfoot></table></div>
     <p class="hint">HKD = tổng 3 hộ. Chạm vào tên khách để sửa đơn / xuất hóa đơn. Nhập "Ra mẻ / Nhập" theo từng hộ rồi bấm Lưu. Ô đỏ = tồn cuối dưới 5.</p>`;
   main().innerHTML = h;
+  const tonRow = main().querySelector('.board tr.ton');
+  if (tonRow) main().querySelector('.board').style.setProperty('--namesTop', tonRow.offsetHeight + 'px');
   updateFooter();
 }
 
@@ -701,7 +707,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
