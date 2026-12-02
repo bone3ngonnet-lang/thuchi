@@ -17,8 +17,8 @@
 // Tạo icon màn hình chính (180x180) ngay khi tải trang
 (function(){try{var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d');
 var g=x.createLinearGradient(0,0,180,180);g.addColorStop(0,'#19a85f');g.addColorStop(1,'#0b7a43');
-x.fillStyle=g;x.fillRect(0,0,180,180);x.fillStyle='#fff';x.font='bold 100px -apple-system,Helvetica,Arial';
-x.textAlign='center';x.textBaseline='middle';x.fillText('₫',90,98);var u=c.toDataURL('image/png');
+x.fillStyle=g;x.fillRect(0,0,180,180);x.fillStyle='#fff';x.font='800 50px -apple-system,Helvetica,Arial';
+x.textAlign='center';x.textBaseline='middle';x.fillText('3Ngon',90,94,156);var u=c.toDataURL('image/png');
 document.getElementById('touchIcon').href=u;document.getElementById('favIcon').href=u;}catch(e){}})();
 </script>
 <style>
@@ -722,7 +722,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
