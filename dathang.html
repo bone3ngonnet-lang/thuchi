@@ -12,7 +12,13 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 button,input,textarea{font:inherit;color:inherit}
 header{background:linear-gradient(135deg,#19a85f,#0b7a43);color:#fff;padding:18px 16px 16px}
-header .brand{font-size:26px;font-weight:800;letter-spacing:-.3px}
+header .brand{font-size:26px;font-weight:800;letter-spacing:-.3px;display:flex;align-items:center;gap:10px}
+header .logo{width:48px;height:48px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+header .logo img{width:38px;height:auto;display:block}
+.nhan{display:flex;align-items:center;justify-content:space-between;background:var(--pri-soft);color:var(--pri-d);border-radius:10px;padding:10px 12px;font-weight:700}
+.thanks{font-size:17px;margin:4px 0 6px}
+.thanks b{color:var(--pri-d)}
+.pay{color:var(--red);font-size:12px;text-align:left;margin-top:10px}
 header .sub{opacity:.9;font-size:14px;margin-top:2px}
 main{max-width:560px;margin:0 auto;padding:12px 12px calc(110px + var(--sab))}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
@@ -57,7 +63,7 @@ tr.tot td{border:0;font-weight:800;font-size:17px;padding-top:10px}
 </style>
 </head>
 <body>
-<header><div class="brand">3Ngon</div><div class="sub">Đặt hàng nhanh – chọn số lượng rồi bấm Gửi đơn</div></header>
+<header><div class="brand"><span class="logo"><img src="logo.png" alt="" onerror="this.parentNode.style.display='none'"></span>3Ngon</div><div class="sub">Đặt hàng nhanh – chọn số lượng rồi bấm Gửi đơn</div></header>
 <main id="main"><div class="skel"></div><div class="skel"></div><div class="skel"></div></main>
 <div class="bar" id="bar" style="display:none"><div class="in"><div class="tt"><small>Tạm tính tiền hàng</small><b id="tot">0 đ</b></div><button class="btn" id="send">Gửi đơn</button></div></div>
 <div id="busy">Đang gửi đơn…</div>
@@ -70,6 +76,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const money = v => Math.round(+v || 0).toLocaleString('vi-VN');
 const num = v => { const n = parseFloat(String(v || '').replace(',', '.')); return isNaN(n) ? 0 : n; };
 const r3 = n => Math.round(n * 1000) / 1000;
+const THU = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+const dmy = s => { const [y, m, d] = String(s).split('-').map(Number); const t = new Date(y, m - 1, d); return `${THU[t.getDay()]}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`; };
 const LS = { get: k => { try { return localStorage.getItem('dh_' + k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem('dh_' + k, v); } catch (e) {} } };
 let M = null; const qty = {};
 
@@ -98,8 +106,9 @@ function render() {
       <label class="lbl">Địa chỉ giao hàng *</label><textarea class="inp" id="dc" rows="2" autocomplete="street-address">${esc(LS.get('dc'))}</textarea></div>`;
   h += `<div class="card"><h2>Chọn sản phẩm</h2>${M.products.map(p => `<div class="prow" data-row="${esc(p.id)}"><div class="pinfo"><div class="pn">${esc(p.ten)}</div><div class="pp">${money(p.gia)} đ / ${esc(p.donVi)}</div></div>
       <div class="stepper"><button data-d="-1" data-id="${esc(p.id)}">−</button><input inputmode="decimal" data-q="${esc(p.id)}" placeholder="0" value="${qty[p.id] ? String(qty[p.id]).replace('.', ',') : ''}"><button data-d="1" data-id="${esc(p.id)}">+</button></div></div>`).join('')}</div>
-    <div class="card"><label class="lbl" style="margin-top:0">Ngày nhận hàng</label><input class="inp" type="date" id="ngay" min="${M.homNay}" value="${M.homNay}">
-      <label class="lbl">Ghi chú cho cửa hàng</label><textarea class="inp" id="note" rows="2" placeholder="VD: giao trước 10h, gọi trước khi tới…"></textarea>
+    <div class="card"><div class="nhan"><span>Nhận hàng dự kiến</span><span>${dmy(M.ngayNhan || M.homNay)}</span></div>
+      <p class="hint" style="margin:6px 0 0">Đặt hôm nay – nhận hàng hôm sau. Chủ nhật nghỉ, đơn thứ 7 nhận vào thứ 2.</p>
+      <label class="lbl">Ghi chú cho cửa hàng</label><textarea class="inp" id="note" rows="2" placeholder="Vui lòng gọi trực tiếp Zalo: xin cảm ơn..."></textarea>
       <input class="hp" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
       <p class="hint">Tạm tính chưa gồm phí ship / thùng xốp (nếu có). Cửa hàng sẽ xác nhận lại khi giao.</p></div>`;
   $('#main').innerHTML = h;
@@ -122,26 +131,27 @@ document.addEventListener('focusin', e => { if (e.target.dataset.q !== undefined
 $('#send').addEventListener('click', async () => {
   const items = M.products.filter(p => num(qty[p.id]) > 0).map(p => ({ spId: p.id, soLuong: r3(num(qty[p.id])) }));
   if (!items.length) return alert('Bạn chưa chọn sản phẩm nào.');
-  const req = { k: TOKEN, items, ngay: $('#ngay').value, ghiChu: $('#note').value.trim(), web: $('#web').value };
+  const req = { k: TOKEN, items, ghiChu: $('#note').value.trim(), web: $('#web').value };
   if (!M.customer) {
     req.ten = $('#ten').value.trim(); req.sdt = $('#sdt').value.trim(); req.diaChi = $('#dc').value.trim();
     if (!req.ten || !req.sdt || !req.diaChi) return alert('Vui lòng nhập đủ Tên, Số điện thoại và Địa chỉ.');
   }
   const lines = M.products.filter(p => num(qty[p.id]) > 0).map(p => `• ${p.ten}: ${String(qty[p.id]).replace('.', ',')} ${p.donVi}`).join('\n');
-  if (!confirm(`Gửi đơn này?\n\n${lines}\n\nTạm tính: ${money(total())} đ`)) return;
+  if (!confirm(`Gửi đơn này?\n\n${lines}\n\nTạm tính: ${money(total())} đ\nNhận hàng dự kiến: ${dmy(M.ngayNhan || M.homNay)}`)) return;
   $('#send').disabled = true; $('#busy').classList.add('on');
   try {
     const r = await api('pubOrder', req);
     if (!M.customer) { LS.set('ten', req.ten); LS.set('sdt', req.sdt); LS.set('dc', req.diaChi); }
-    const d = r.ngay.split('-');
     $('#bar').style.display = 'none';
     $('#main').innerHTML = `<div class="card ok"><div class="big">✅</div><h2>Đã gửi đơn thành công!</h2>
-      <p class="hint">Ngày nhận: <b>${d[2]}/${d[1]}/${d[0]}</b>. Cảm ơn bạn đã đặt hàng 3Ngon.</p>
+      <div class="thanks">Cảm ơn quý khách: <b>${esc(r.tenKhach || (M.customer && M.customer.ten) || req.ten || '')}</b></div>
+      <div class="nhan"><span>Nhận hàng dự kiến</span><span>${dmy(r.ngay)}</span></div>
       <table>${M.products.filter(p => num(qty[p.id]) > 0).map(p => `<tr><td>${esc(p.ten)}</td><td>${String(qty[p.id]).replace('.', ',')} ${esc(p.donVi)}</td></tr>`).join('')}
       <tr><td>Tiền hàng</td><td>${money(r.tongHang)}</td></tr>
       ${r.thungXop ? `<tr><td>Thùng xốp</td><td>${money(r.thungXop)}</td></tr>` : ''}
       ${r.phiShip ? `<tr><td>Phí ship</td><td>${money(r.phiShip)}</td></tr>` : ''}
       <tr class="tot"><td>Tổng cộng</td><td>${money(r.tong)} đ</td></tr></table>
+      <p class="pay">Đơn hàng sẽ được duyệt và xuất kho sau khi nhận được thanh toán thành công.</p>
       <button class="btn ghost full" style="margin-top:16px" onclick="location.reload()">Đặt đơn khác</button></div>`;
     window.scrollTo(0, 0);
   } catch (err) { alert(err.message); }
