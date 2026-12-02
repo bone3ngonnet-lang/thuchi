@@ -30,11 +30,11 @@ document.getElementById('touchIcon').href=u;document.getElementById('favIcon').h
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
-  font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  font:12px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 body{overscroll-behavior-y:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-input,select,textarea{font-size:16px} /* >=16px để iOS không tự phóng to */
+input,select,textarea{font-size:12px} /* iOS không tự phóng to nhờ maximum-scale=1 trong viewport */
 #app{display:flex;flex-direction:column;height:100vh;height:100dvh}
 .hidden{display:none!important}
 .muted{color:var(--muted)}
@@ -43,15 +43,15 @@ input,select,textarea{font-size:16px} /* >=16px để iOS không tự phóng to 
 /* Header */
 header.top{background:#fff;border-bottom:1px solid var(--line);padding:calc(var(--sat) + 6px) 14px 8px;flex:none}
 .top-row{display:flex;align-items:center;gap:8px;min-height:36px}
-.top-row h1{font-size:20px;margin:0;flex:1;font-weight:700;letter-spacing:-.2px}
+.top-row h1{font-size:15px;margin:0;flex:1;font-weight:700;letter-spacing:-.2px}
 .icon-btn{border:0;background:var(--bg);width:38px;height:38px;border-radius:12px;display:grid;place-items:center}
 .icon-btn svg{width:20px;height:20px}
 .datenav{display:flex;align-items:center;gap:6px;margin-top:6px}
-.datenav .nav-b{border:0;background:var(--bg);width:44px;height:40px;border-radius:12px;font-size:20px;font-weight:600}
+.datenav .nav-b{border:0;background:var(--bg);width:44px;height:40px;border-radius:12px;font-size:15px;font-weight:600}
 .date-lbl{flex:1;position:relative;height:40px;border-radius:12px;background:var(--pri-soft);color:var(--pri-d);
   display:flex;align-items:center;justify-content:center;font-weight:700}
 .date-lbl input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0}
-.today-b{border:0;background:var(--bg);height:40px;padding:0 12px;border-radius:12px;font-weight:600;font-size:14px}
+.today-b{border:0;background:var(--bg);height:40px;padding:0 12px;border-radius:12px;font-weight:600;font-size:10px}
 
 main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 12px calc(var(--tabh) + var(--sab) + 90px)}
 
@@ -60,19 +60,19 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;
   height:calc(var(--tabh) + var(--sab));padding-bottom:var(--sab);
   background:rgba(255,255,255,.97);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line)}
 nav.tabs button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  font-size:11px;font-weight:600;color:#8a97a2}
+  font-size:10px;font-weight:600;color:#8a97a2}
 nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs button.on{color:var(--pri)}
 
 /* Cards & common */
 .card{background:var(--card);border-radius:var(--r);border:1px solid var(--line);padding:14px;margin-bottom:12px}
-.card-h{font-weight:700;font-size:16px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.card-h{font-weight:700;font-size:12px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .card-h .sp{flex:1}
 .stats{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-bottom:12px}
 .stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
-.stat b{display:block;font-size:20px}
-.stat span{font-size:13px;color:var(--muted)}
-.btn{border:0;border-radius:12px;height:48px;padding:0 18px;font-weight:700;font-size:16px;background:var(--pri);color:#fff}
+.stat b{display:block;font-size:15px}
+.stat span{font-size:10px;color:var(--muted)}
+.btn{border:0;border-radius:12px;height:48px;padding:0 18px;font-weight:700;font-size:12px;background:var(--pri);color:#fff}
 .btn:active{transform:scale(.98)}
 .btn.ghost{background:var(--bg);color:var(--ink)}
 .btn.blue{background:var(--blue)}
@@ -83,47 +83,47 @@ nav.tabs button.on{color:var(--pri)}
 .btn-row .btn{flex:1}
 .empty{text-align:center;color:var(--muted);padding:30px 10px}
 .seg{display:flex;background:#e7ebef;border-radius:12px;padding:3px;margin-bottom:12px}
-.seg button{flex:1;border:0;background:none;height:38px;border-radius:10px;font-weight:600;font-size:14px;color:#51606b}
+.seg button{flex:1;border:0;background:none;height:38px;border-radius:10px;font-weight:600;font-size:10px;color:#51606b}
 .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
-.alert{border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.alert{border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:10px}
 .alert.red{background:var(--red-soft);color:#a3231a}
 .alert.green{background:var(--pri-soft);color:var(--pri-d)}
 .alert.yellow{background:#fff6d6;color:#7a5a00}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.chip{background:#fff;border-radius:20px;padding:3px 10px;font-weight:600;font-size:13px;border:1px solid #f3c2bd}
+.chip{background:#fff;border-radius:20px;padding:3px 10px;font-weight:600;font-size:10px;border:1px solid #f3c2bd}
 
 /* Board (ảnh 1) */
 .board-wrap{overflow:auto;max-height:calc(100dvh - 190px);-webkit-overflow-scrolling:touch;background:#fff;border-radius:var(--r);border:1px solid var(--line);margin-bottom:12px}
-table.board{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+table.board{border-collapse:separate;border-spacing:0;font-size:10px;min-width:100%}
 .board th,.board td{padding:3px 3px;text-align:center;border-bottom:1px solid var(--line);border-right:1px solid #eef1f3;white-space:nowrap;min-width:34px;line-height:1.2}
 .board .sticky{position:sticky;left:0;z-index:2;background:#fff;text-align:left;min-width:92px;max-width:120px;overflow:hidden;text-overflow:ellipsis;box-shadow:1px 0 0 var(--line);font-weight:600}
 .board tr.ton th{background:var(--yellow);font-weight:700}
 .board .sticky.c1{width:92px;min-width:92px;max-width:92px;white-space:normal;line-height:1.2}
 .board .c1 .cn,.board .c1 small{display:block;width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board .sticky.c2{left:92px;width:30px;min-width:30px;max-width:30px;text-align:center;padding:3px 1px}
-.board td.hokd{color:var(--red);font-weight:800;font-size:12px}
+.board td.hokd{color:var(--red);font-weight:800;font-size:10px}
 /* Cố định 2 dòng đầu (Tồn đầu + Tên SP) khi cuộn bảng */
 .board thead th{position:sticky;top:0;z-index:3}
 .board thead th.sticky{z-index:4}
-.board tr.names th{background:var(--tan);font-weight:700;top:var(--namesTop,22px);white-space:normal;max-width:64px;font-size:12px;box-shadow:0 1px 0 var(--line)}
+.board tr.names th{background:var(--tan);font-weight:700;top:var(--namesTop,22px);white-space:normal;max-width:64px;font-size:10px;box-shadow:0 1px 0 var(--line)}
 .board tr.names th small{font-size:10px}
-.board tr.names th.sticky{color:#b3261e;font-size:12px;max-width:92px}
+.board tr.names th.sticky{color:#b3261e;font-size:10px;max-width:92px}
 .board tbody tr:active td{background:#f2f8f4}
 .board tbody td.sticky .cn{overflow:hidden;text-overflow:ellipsis}
-.board tbody td.sticky small{display:block;font-weight:500;color:var(--muted);font-size:11px}
-.board td.mcell{font-size:12px;color:var(--muted);text-align:right}
+.board tbody td.sticky small{display:block;font-weight:500;color:var(--muted);font-size:10px}
+.board td.mcell{font-size:10px;color:var(--muted);text-align:right}
 .board tfoot th,.board tfoot td{background:#f7f8fa}
 .board tfoot th.sticky{background:#eef1f4}
 .board tr.sum td{font-weight:700}
 .board tfoot tr.gh th,.board tfoot tr.gh td{background:var(--yellow);font-weight:700;border-top:2px solid #e9d77a}
 .board tfoot tr.gh td.low{background:#e5483b;color:#fff}
-.board tfoot tr.sub td{font-size:12px}
-.board tfoot tr.sub th.c2{font-size:12px}
+.board tfoot tr.sub td{font-size:10px}
+.board tfoot tr.sub th.c2{font-size:10px}
 .board tfoot tr.sub th.c2 small{font-size:10px;color:var(--muted);font-weight:600}
 .board td.lowtxt{color:var(--red);font-weight:700}
 .board th.hokd{color:var(--red);font-weight:800}
 .kk-row{display:grid;grid-template-columns:1fr 64px 64px 64px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eef1f3}
-.kk-row.kk-h{font-size:13px;font-weight:700;color:var(--muted)}
+.kk-row.kk-h{font-size:10px;font-weight:700;color:var(--muted)}
 .kk-row.kk-h .hokd{color:var(--red);text-align:center;font-weight:800}
 .kk-row .cn{font-weight:700;min-width:0}
 .kk-row .cn small{font-weight:500;color:var(--muted)}
@@ -139,23 +139,23 @@ table.board{border-collapse:separate;border-spacing:0;font-size:13px;min-width:1
   box-shadow:0 -8px 30px rgba(0,0,0,.15)}
 #sheet.on{transform:none}
 .sheet-head{display:flex;align-items:center;padding:14px 16px 8px;gap:8px;flex:none}
-.sheet-head h3{margin:0;font-size:18px;flex:1}
+.sheet-head h3{margin:0;font-size:14px;flex:1}
 .sheet-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 16px 16px;flex:1}
 .sheet-foot{flex:none;padding:10px 16px calc(var(--sab) + 12px);border-top:1px solid var(--line);background:#fff}
-.x{border:0;background:var(--bg);width:34px;height:34px;border-radius:50%;font-size:16px}
+.x{border:0;background:var(--bg);width:34px;height:34px;border-radius:50%;font-size:12px}
 .menu button,.menu a{display:flex;align-items:center;gap:10px;width:100%;height:54px;border:0;background:var(--bg);border-radius:12px;
-  margin-bottom:8px;padding:0 16px;font-weight:600;font-size:16px;text-decoration:none;color:var(--ink)}
+  margin-bottom:8px;padding:0 16px;font-weight:600;font-size:12px;text-decoration:none;color:var(--ink)}
 .menu .danger{color:var(--red);background:var(--red-soft)}
 
 /* Forms */
-.lbl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 5px}
+.lbl{display:block;font-size:10px;font-weight:600;color:var(--muted);margin:12px 0 5px}
 .inp{width:100%;height:46px;border:1px solid #d3dbe1;border-radius:12px;padding:0 12px;background:#fff}
 textarea.inp{height:auto;min-height:64px;padding:10px 12px;resize:vertical}
 .inp:focus,.qin:focus,.money:focus{outline:2px solid #9fd8b8;border-color:var(--pri)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .switch{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg);border-radius:12px;padding:12px;margin-top:14px;font-weight:600}
 .switch input{width:22px;height:22px;accent-color:var(--pri)}
-.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.hint{font-size:10px;color:var(--muted);margin-top:4px}
 .pick-list{margin-top:8px;max-height:46vh;overflow-y:auto}
 .pick{display:block;width:100%;text-align:left;border:0;background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:6px}
 .pick b{display:block}
@@ -163,35 +163,35 @@ textarea.inp{height:auto;min-height:64px;padding:10px 12px;resize:vertical}
 .pick.add{background:var(--pri-soft);color:var(--pri-d);font-weight:700;text-align:center}
 .cust-chip{display:flex;align-items:center;gap:10px;background:var(--pri-soft);border-radius:12px;padding:10px 12px}
 .cust-chip div{flex:1;min-width:0}
-.cust-chip small{display:block;color:#3e6b52;font-size:13px}
+.cust-chip small{display:block;color:#3e6b52;font-size:10px}
 .link{border:0;background:none;color:var(--blue);font-weight:700}
 .hokd-pick{display:flex;gap:8px}
-.hokd-pick button{flex:1;height:44px;border-radius:12px;border:1.5px solid #e3c4c1;background:#fff;color:var(--red);font-weight:800;font-size:16px}
+.hokd-pick button{flex:1;height:44px;border-radius:12px;border:1.5px solid #e3c4c1;background:#fff;color:var(--red);font-weight:800;font-size:12px}
 .hokd-pick button.on{background:var(--red);border-color:var(--red);color:#fff}
 .badge.hk{background:var(--red-soft);color:var(--red)}
-.ginfo{font-size:12px;color:#8a6d00;margin-top:2px}
+.ginfo{font-size:10px;color:#8a6d00;margin-top:2px}
 
 /* Order product rows */
-.sec-t{font-weight:700;margin:16px 0 6px;font-size:15px}
+.sec-t{font-weight:700;margin:16px 0 6px;font-size:11px}
 .prow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f3}
 .pinfo{flex:1;min-width:0}
 .pn{font-weight:700}
-.pn .unit{font-weight:500;color:var(--muted);font-size:13px}
-.psub{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:4px;margin-top:2px;flex-wrap:wrap}
-.money.mini{width:84px;height:30px;border:1px solid #dde3e8;border-radius:8px;padding:0 6px;text-align:right;font-size:16px;background:#fafbfc}
-.avail{font-size:12px;margin-left:4px}
+.pn .unit{font-weight:500;color:var(--muted);font-size:10px}
+.psub{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px;margin-top:2px;flex-wrap:wrap}
+.money.mini{width:84px;height:30px;border:1px solid #dde3e8;border-radius:8px;padding:0 6px;text-align:right;font-size:12px;background:#fafbfc}
+.avail{font-size:10px;margin-left:4px}
 .avail.bad{color:var(--red);font-weight:700}
 .stepper{display:flex;align-items:center;gap:4px;flex:none}
-.stepper button{width:40px;height:40px;border:0;border-radius:12px;background:var(--bg);font-size:22px;font-weight:600;line-height:1}
+.stepper button{width:40px;height:40px;border:0;border-radius:12px;background:var(--bg);font-size:16px;font-weight:600;line-height:1}
 .stepper button:last-child{background:var(--pri-soft);color:var(--pri-d)}
 .stepper input{width:58px;height:40px;border:1px solid #cfd8de;border-radius:10px;text-align:center;font-weight:700}
 .prow.has .pn{color:var(--pri-d)}
 .total-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:700}
-.total-bar b{font-size:22px;color:var(--pri-d)}
+.total-bar b{font-size:16px;color:var(--pri-d)}
 
 /* FAB & save bar */
 .fab{position:fixed;right:16px;bottom:calc(var(--tabh) + var(--sab) + 14px);z-index:15;height:56px;padding:0 22px;border:0;border-radius:28px;
-  background:var(--pri);color:#fff;font-weight:700;font-size:17px;box-shadow:0 6px 18px rgba(15,138,75,.35)}
+  background:var(--pri);color:#fff;font-weight:700;font-size:13px;box-shadow:0 6px 18px rgba(15,138,75,.35)}
 .savebar{position:fixed;left:12px;right:12px;bottom:calc(var(--tabh) + var(--sab) + 12px);z-index:16}
 .savebar .btn{width:100%;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 
@@ -199,25 +199,25 @@ textarea.inp{height:auto;min-height:64px;padding:10px 12px;resize:vertical}
 .li{display:flex;align-items:center;gap:10px;padding:12px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
 .li .mid{flex:1;min-width:0}
 .li .mid b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.li .mid small{display:block;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.li .rt{text-align:right;font-weight:700;font-size:15px}
-.li .rt small{display:block;font-weight:500;color:var(--muted);font-size:12px}
-.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;background:var(--blue-soft);color:var(--blue);vertical-align:middle}
+.li .mid small{display:block;color:var(--muted);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .rt{text-align:right;font-weight:700;font-size:11px}
+.li .rt small{display:block;font-weight:500;color:var(--muted);font-size:10px}
+.badge{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;background:var(--blue-soft);color:var(--blue);vertical-align:middle}
 .badge.red{background:var(--red-soft);color:var(--red)}
 .low-txt{color:var(--red)}
 
 /* Route */
 .stop{display:flex;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
-.stop .num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.stop .num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;font-weight:700;font-size:10px}
 .stop.noaddr .num{background:#9aa6b0}
 .stop .sb{flex:1;min-width:0}
 .stop .sname{font-weight:700}
-.stop .saddr{font-size:13px;color:var(--muted)}
-.stop .sitems{font-size:13px;margin-top:4px}
-.stop .sacts{display:flex;gap:12px;margin-top:6px;font-size:14px}
+.stop .saddr{font-size:10px;color:var(--muted)}
+.stop .sitems{font-size:10px;margin-top:4px}
+.stop .sacts{display:flex;gap:12px;margin-top:6px;font-size:10px}
 .stop .sacts a{color:var(--blue);font-weight:600;text-decoration:none}
 .stop .mv{display:flex;flex-direction:column;gap:6px}
-.stop .mv button{width:40px;height:36px;border:0;border-radius:10px;background:var(--bg);font-size:15px}
+.stop .mv button{width:40px;height:36px;border:0;border-radius:10px;background:var(--bg);font-size:11px}
 .maplinks{display:flex;flex-direction:column;gap:8px}
 .maplinks a{text-decoration:none;display:flex;align-items:center;justify-content:center}
 
@@ -227,32 +227,32 @@ textarea.inp{height:auto;min-height:64px;padding:10px 12px;resize:vertical}
 .kv.strong{font-weight:700}
 .kv .money{width:150px;height:42px;border:1px solid #d3dbe1;border-radius:10px;padding:0 10px;text-align:right;font-weight:700}
 .chi-row{display:grid;grid-template-columns:1fr 54px 112px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eef1f3}
-.chi-head{display:grid;grid-template-columns:1fr 54px 112px;gap:6px;font-size:12px;color:var(--muted);font-weight:600}
+.chi-head{display:grid;grid-template-columns:1fr 54px 112px;gap:6px;font-size:10px;color:var(--muted);font-weight:600}
 .chi-head span:nth-child(n+2){text-align:center}
-.chi-row .cn{font-weight:600;font-size:15px;min-width:0}
-.chi-row .cn small{display:block;font-weight:500;color:var(--pri-d);font-size:12px;min-height:14px}
+.chi-row .cn{font-weight:600;font-size:11px;min-width:0}
+.chi-row .cn small{display:block;font-weight:500;color:var(--pri-d);font-size:10px;min-height:14px}
 .chi-row input{height:40px;border:1px solid #d3dbe1;border-radius:10px;text-align:right;padding:0 8px;width:100%;background:#fff}
 .chi-row input.qin{text-align:center;padding:0 2px}
 .chi-row.auto{background:#f7faf8}
 .chi-row.auto b{text-align:right;padding-right:8px}
-.total-row{display:flex;justify-content:space-between;align-items:center;padding-top:12px;font-weight:700;font-size:17px}
+.total-row{display:flex;justify-content:space-between;align-items:center;padding-top:12px;font-weight:700;font-size:13px}
 .total-row b{color:var(--red)}
 
 /* Reports */
 .period{display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.period .nav-b{border:0;background:#fff;border:1px solid var(--line);width:44px;height:42px;border-radius:12px;font-size:20px}
+.period .nav-b{border:0;background:#fff;border:1px solid var(--line);width:44px;height:42px;border-radius:12px;font-size:15px}
 .period .pl{flex:1;text-align:center;font-weight:700}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kpi{background:var(--bg);border-radius:12px;padding:10px}
-.kpi span{font-size:12px;color:var(--muted);font-weight:600}
-.kpi b{display:block;font-size:17px;margin-top:2px}
+.kpi span{font-size:10px;color:var(--muted);font-weight:600}
+.kpi b{display:block;font-size:13px;margin-top:2px}
 .kpi.big{grid-column:1/-1;background:var(--pri);color:#fff}
 .kpi.big span{color:#d9f2e4}
-.kpi.big b{font-size:26px}
+.kpi.big b{font-size:20px}
 .kpi.big.lose{background:var(--red)}
 .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -14px;padding:0 14px}
-table.tbl{border-collapse:collapse;width:100%;font-size:14px}
-.tbl th{background:#f1f4f6;font-size:12px;color:#4d5b66;text-align:right;padding:8px 6px;white-space:nowrap}
+table.tbl{border-collapse:collapse;width:100%;font-size:10px}
+.tbl th{background:#f1f4f6;font-size:10px;color:#4d5b66;text-align:right;padding:8px 6px;white-space:nowrap}
 .tbl td{padding:8px 6px;text-align:right;border-bottom:1px solid #eef1f3;white-space:nowrap}
 .tbl th:first-child,.tbl td:first-child{text-align:left;position:sticky;left:0;background:#fff}
 .tbl th:first-child{background:#f1f4f6}
@@ -260,8 +260,8 @@ table.tbl{border-collapse:collapse;width:100%;font-size:14px}
 .tbl tr.zero td{color:#aab4bc}
 .ship3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .ship3 div{background:var(--bg);border-radius:12px;padding:10px 4px}
-.ship3 span{display:block;font-size:12px;color:var(--muted);font-weight:600}
-.ship3 b{font-size:15px}
+.ship3 span{display:block;font-size:10px;color:var(--muted);font-weight:600}
+.ship3 b{font-size:11px}
 
 /* Fixed costs editor */
 .fx-row{display:grid;grid-template-columns:1fr 112px 46px 34px;gap:6px;align-items:center;margin-bottom:6px}
@@ -274,12 +274,12 @@ table.tbl{border-collapse:collapse;width:100%;font-size:14px}
 
 /* Setup */
 .setup{padding:calc(var(--sat) + 30px) 20px 30px;max-width:520px;margin:0 auto}
-.setup .logo{width:72px;height:72px;border-radius:18px;background:linear-gradient(135deg,#19a85f,#0b7a43);color:#fff;display:grid;place-items:center;font-size:40px;font-weight:700;margin-bottom:16px}
+.setup .logo{width:72px;height:72px;border-radius:18px;background:linear-gradient(135deg,#19a85f,#0b7a43);color:#fff;display:grid;place-items:center;font-size:30px;font-weight:700;margin-bottom:16px}
 .setup h2{margin:0 0 6px}
 
 /* Toast & busy */
 #toast{position:fixed;left:50%;top:calc(var(--sat) + 12px);transform:translate(-50%,-140%);transition:transform .25s;z-index:60;
-  background:#14212b;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  background:#14212b;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;font-size:10px;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 #toast.on{transform:translate(-50%,0)}
 #toast.err{background:var(--red)}
 #busy{position:fixed;left:0;right:0;top:0;height:3px;z-index:70;overflow:hidden;opacity:0;transition:opacity .2s}
@@ -410,6 +410,18 @@ function toast(msg, err) {
 /* =================== DỮ LIỆU =================== */
 const prods = () => (S.master ? S.master.products : []);
 const activeProducts = () => prods().filter(p => !truthy(p.an)).sort((a, b) => num(a.thuTu) - num(b.thuTu));
+// Trọng lượng (kg) của 1 đơn vị sản phẩm – dùng tính tổng trọng lượng trên hóa đơn.
+// Ưu tiên số nhập tay trong form sản phẩm; nếu để trống thì đoán theo tên / quy cách.
+function unitKg(p) {
+  if (p.trongLuong !== undefined && p.trongLuong !== null && String(p.trongLuong).trim() !== '') return num(p.trongLuong);
+  const n = norm((p.ten || '') + ' ' + (p.tenHoaDon || '')), dv = norm(p.donVi || '');
+  if (/xong khoi|\bxk\b/.test(n)) return 0.2;   // 200g / bịch (5 bịch = 1kg)
+  if (/xuc xich/.test(n)) return 0.28;          // 280g / bịch
+  if (/pho mai/.test(n)) return 0.24;           // 240g / hộp
+  if (/\bdam\b|\bsot\b/.test(n)) return 1;      // 1 lít = 1kg
+  if (dv === 'kg' || dv === 'lit') return 1;
+  return 0;
+}
 const prodMap = () => { const m = {}; prods().forEach(p => m[p.id] = p); return m; };
 const custById = id => (S.master ? S.master.customers.find(c => c.id === id) : null);
 const sortedOrders = () => S.day.orders.slice().sort((a, b) => num(a.thuTu) - num(b.thuTu));
@@ -499,7 +511,10 @@ const bkOf = h => (HO_KD.includes(h) ? h : '');
 const g2 = (obj, h, id) => num(((obj || {})[h] || {})[id]);
 
 function dayTotals() {
-  const ps = activeProducts(), di = {};
+  // Ẩn cột SP có tích "Ẩn khỏi bảng đơn" – trừ khi hôm nay có đơn bán SP đó
+  const sold = new Set();
+  S.day.orders.forEach(o => o.items.forEach(it => { if (num(it.soLuong)) sold.add(it.spId); }));
+  const ps = activeProducts().filter(p => !truthy(p.anCot) || sold.has(p.id)), di = {};
   BKS.forEach(b => { di[b] = {}; ps.forEach(p => di[b][p.id] = 0); });
   S.day.orders.forEach(o => {
     const b = bkOf(o.hoKD);
@@ -671,7 +686,7 @@ function renderOrderForm() {
         <div class="stepper"><button type="button" data-act="step" data-id="${esc(p.id)}" data-d="-1">−</button><input class="qin" inputmode="decimal" data-sl="${esc(p.id)}" value="${qIn(it.sl)}" placeholder="0"><button type="button" data-act="step" data-id="${esc(p.id)}" data-d="1">+</button></div></div>`;
     });
     body += `<div class="sec-t">Thùng xốp & ship</div>
-      <div class="prow"><div class="pinfo"><div class="pn">Thùng xốp <span class="unit">cái</span></div>
+      <div class="prow"><div class="pinfo"><div class="pn">Thùng xốp <span class="unit">thùng</span></div>
         <div class="psub"><input class="money mini" inputmode="numeric" data-gia="__tx" value="${moneyIn(f.giaThungXop)}" placeholder="0"><span>đ</span></div></div>
         <div class="stepper"><button type="button" data-act="step" data-id="__tx" data-d="-1">−</button><input class="qin" inputmode="decimal" data-sl="__tx" value="${qIn(f.slThungXop)}" placeholder="0"><button type="button" data-act="step" data-id="__tx" data-d="1">+</button></div></div>
       <label class="lbl">Phí ship khách trả</label><input class="inp money" inputmode="numeric" id="fShip" value="${moneyIn(f.phiShip)}" placeholder="0">
@@ -707,7 +722,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.7';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -753,9 +768,11 @@ function drawInvoice(o) {
   const st = settings(), pm = prodMap();
   const rows = o.items.filter(it => num(it.soLuong) > 0).map(it => {
     const p = pm[it.spId] || {};
-    return { name: p.tenHoaDon || p.ten || it.tenSp, sl: num(it.soLuong), dv: p.donVi || '', gia: num(it.giaBan), tt: num(it.soLuong) * num(it.giaBan) };
+    return { name: p.tenHoaDon || p.ten || it.tenSp, sl: num(it.soLuong), dv: p.donVi || '', gia: num(it.giaBan), tt: num(it.soLuong) * num(it.giaBan),
+      kg: num(it.soLuong) * unitKg(pm[it.spId] || { ten: it.tenSp }) };
   });
-  if (num(o.slThungXop) > 0) rows.push({ name: 'Thùng xốp', sl: num(o.slThungXop), dv: 'cái', gia: num(o.giaThungXop), tt: num(o.slThungXop) * num(o.giaThungXop) });
+  const totalKg = Math.round(rows.reduce((s, r) => s + r.kg, 0) * 100) / 100;
+  if (num(o.slThungXop) > 0) rows.push({ name: 'Thùng xốp', sl: num(o.slThungXop), dv: 'thùng', gia: num(o.giaThungXop), tt: num(o.slThungXop) * num(o.giaThungXop) });
   if (num(o.phiShip) > 0) rows.push({ name: 'Phí ship', sl: '', dv: '', gia: '', tt: num(o.phiShip) });
   const total = rows.reduce((s, r) => s + r.tt, 0);
   const now = new Date();
@@ -813,6 +830,8 @@ function drawInvoice(o) {
     });
     if (draw) { ctx.strokeStyle = '#1b2733'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - P, y); ctx.stroke(); }
     y += 34;
+    // Tổng trọng lượng nằm dưới cột SL, cùng dòng với Tổng tiền
+    if (totalKg > 0) { T(fq0(totalKg), X.sl, y, { s: 22, b: 1, a: 'right' }); T('kg', X.dv, y, { s: 22, b: 1 }); }
     T('Tổng', X.gia, y, { s: 22, b: 1, a: 'right' });
     T(money(total), X.tt - 6, y, { s: 24, b: 1, a: 'right', c: '#b3261e' });
 
@@ -823,12 +842,15 @@ function drawInvoice(o) {
     L('Người mua: ', c.ten || o.tenKhach);
     if (c.diaChi) L('Địa chỉ: ', c.diaChi);
     if (c.sdt) L('Điện thoại: ', c.sdt);
-    if (truthy(c.guiXe) && (c.nhaXe || c.sdtNhaXe || c.viTriXe)) {
+    if (truthy(c.guiXe) && (c.nhaXe || c.sdtNhaXe || c.viTriXe || c.diemGiao)) {
       y += 20;
-      L('Gửi xe: ', [c.nhaXe, c.sdtNhaXe].filter(Boolean).join(' : '));
+      if (c.nhaXe || c.sdtNhaXe) L('Gửi xe: ', [c.nhaXe, c.sdtNhaXe].filter(Boolean).join(' : '));
+      if (c.diemGiao) L('Địa chỉ nhà xe: ', c.diemGiao);
       if (c.viTriXe) L('Vị trí xe trong bến: ', c.viTriXe);
     }
-    if (o.ghiChu) { y += 8; L('Ghi chú: ', o.ghiChu); }
+    // Ghi chú khách hàng (danh mục) + ghi chú đơn, bỏ trùng
+    const notes = [c.ghiChu, o.ghiChu].map(s => String(s || '').trim()).filter((s, i, a) => s && a.indexOf(s) === i);
+    if (notes.length) { y += 8; L('Ghi chú: ', notes.join(' · ')); }
     y += 30;
     if (draw) { ctx.strokeStyle = '#9db8cf'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - P, y); ctx.stroke(); }
     y += 30; T('Cảm ơn quý khách!', W / 2, y, { s: 18, c: '#6b7a86', a: 'center' });
@@ -882,7 +904,7 @@ function renderLoTrinh() {
   const stops = S.route.stops, pm = prodMap(), origin = settings().diaChiXuatPhat;
   if (!stops.length) { main().innerHTML = `<div class="empty">Chưa có đơn nào trong ngày này.</div>`; return; }
   const valid = stops.filter(s => s.addr);
-  let h = `<div class="card"><div class="muted" style="font-size:13px">Điểm xuất phát</div><b>${esc(origin)}</b>
+  let h = `<div class="card"><div class="muted" style="font-size:10px">Điểm xuất phát</div><b>${esc(origin)}</b>
     ${S.route.info ? `<div class="alert green" style="margin:10px 0 0">Tổng quãng đường ~ <b>${S.route.info.km} km</b> · khoảng <b>${Math.floor(S.route.info.phut / 60)}g ${S.route.info.phut % 60}p</b> (đi 1 chiều, không quay về)</div>` : ''}
     <div class="btn-row" style="margin-top:12px"><button class="btn" data-act="optimize" ${valid.length < 2 ? 'disabled' : ''}>✨ Tự sắp xếp tiện đường</button></div></div>`;
   stops.forEach((s, i) => {
@@ -1031,7 +1053,7 @@ function reportHtml(d) {
   const isMonth = S.rep.mode === 'thang';
   const ln = tongThu - tongChi - (isMonth ? d.fixedTotal : 0);
 
-  let h = `<div class="card"><div class="card-h">${isMonth ? 'Lợi nhuận tháng' : 'Lợi nhuận tuần'}<span class="sp"></span><span class="muted" style="font-size:13px;font-weight:500">${d.soDon} đơn</span></div><div class="kpis">
+  let h = `<div class="card"><div class="card-h">${isMonth ? 'Lợi nhuận tháng' : 'Lợi nhuận tuần'}<span class="sp"></span><span class="muted" style="font-size:10px;font-weight:500">${d.soDon} đơn</span></div><div class="kpis">
     <div class="kpi big ${ln < 0 ? 'lose' : ''}"><span>Lợi nhuận</span><b>${money(ln)} đ</b></div>
     <div class="kpi"><span>Tổng thu (LN gộp)</span><b>${money(tongThu)}</b></div>
     ${isMonth ? `<div class="kpi"><span>Chi phí cố định</span><b>${money(d.fixedTotal)}</b></div>` : ''}
@@ -1084,7 +1106,7 @@ function renderDanhMuc() {
     h += `<button class="btn full" style="margin-bottom:12px" data-act="editProduct" data-id="">＋ Thêm sản phẩm</button>`;
     activeProducts().forEach(p => {
       const ton = num(p.tonHienTai);
-      h += `<div class="li" data-act="editProduct" data-id="${esc(p.id)}"><div class="mid"><b>${esc(p.ten)} <span class="muted" style="font-weight:500">· ${esc(p.donVi)}</span></b>
+      h += `<div class="li" data-act="editProduct" data-id="${esc(p.id)}"><div class="mid"><b>${esc(p.ten)} <span class="muted" style="font-weight:500">· ${esc(p.donVi)}</span>${truthy(p.anCot) ? ' <span class="badge">Ẩn cột</span>' : ''}</b>
         <small>Nhập ${money(p.giaNhap)} · Bán ${money(p.giaBan)}${p.tenHoaDon && p.tenHoaDon !== p.ten ? ' · HĐ: ' + esc(p.tenHoaDon) : ''}</small></div>
         <div class="rt ${ton < 5 ? 'low-txt' : ''}">${fq0(ton)}<small>tồn hiện tại</small></div></div>`;
     });
@@ -1094,7 +1116,7 @@ function renderDanhMuc() {
   } else if (S.dm === 'cd') {
     if (!S.fixedDraft) S.fixedDraft = S.master.fixed.map(f => ({ hangMuc: f.hangMuc, chiPhi: num(f.chiPhi), soLuong: f.soLuong === '' ? 1 : num(f.soLuong) }));
     h += `<div class="card"><div class="card-h">Chi phí cố định hàng tháng</div>
-      <div class="fx-row" style="font-size:12px;color:var(--muted);font-weight:600"><span>Khoản</span><span style="text-align:right">Chi phí</span><span style="text-align:center">SL</span><span></span></div>
+      <div class="fx-row" style="font-size:10px;color:var(--muted);font-weight:600"><span>Khoản</span><span style="text-align:right">Chi phí</span><span style="text-align:center">SL</span><span></span></div>
       ${S.fixedDraft.map((f, i) => `<div class="fx-row"><input data-fx="${i}" data-f="hangMuc" value="${esc(f.hangMuc)}"><input class="money" inputmode="numeric" data-fx="${i}" data-f="chiPhi" value="${moneyIn(f.chiPhi)}"><input class="qin" inputmode="decimal" data-fx="${i}" data-f="soLuong" value="${qIn(f.soLuong)}"><button data-act="fxDel" data-i="${i}">✕</button></div>`).join('')}
       <button class="btn ghost full" data-act="fxAdd" style="margin-top:6px">＋ Thêm khoản</button>
       <div class="total-row"><span>Tổng tiền</span><b id="fxTotal"></b></div></div>
@@ -1111,7 +1133,7 @@ function renderDanhMuc() {
       <label class="lbl">Các khoản chi mặc định (mỗi dòng 1 khoản)</label><textarea class="inp" id="stHm" rows="8">${esc(hangMucChi().join('\n'))}</textarea>
       <label class="switch"><span>Cộng tiền thùng xốp khách trả vào Tổng thu</span><input type="checkbox" id="stTx" ${String(st.tinhThungXopVaoThu) !== '0' ? 'checked' : ''}></label></div>
       <button class="btn full" data-act="saveSettings">Lưu cài đặt</button>
-      <div class="card" style="margin-top:12px"><div class="card-h">Kết nối<span class="sp"></span><span class="muted" style="font-size:13px">Phiên bản ${APP_VERSION}</span></div><p class="hint" style="word-break:break-all">${esc(S.url)}</p>
+      <div class="card" style="margin-top:12px"><div class="card-h">Kết nối<span class="sp"></span><span class="muted" style="font-size:10px">Phiên bản ${APP_VERSION}</span></div><p class="hint" style="word-break:break-all">${esc(S.url)}</p>
       <button class="btn danger full" data-act="disconnect">Đổi link / mã PIN</button></div>`;
   }
   main().innerHTML = h;
@@ -1144,7 +1166,9 @@ function openProductForm(id) {
     <label class="lbl">Tên trên hóa đơn</label><input class="inp" id="pHd" value="${esc(p ? p.tenHoaDon : '')}" placeholder="VD: Phi lê (thịt né)">
     <div class="row2"><div><label class="lbl">Giá nhập</label><input class="inp money" inputmode="numeric" id="pGn" value="${moneyIn(p ? p.giaNhap : 0)}"></div>
     <div><label class="lbl">Giá bán</label><input class="inp money" inputmode="numeric" id="pGb" value="${moneyIn(p ? p.giaBan : 0)}"></div></div>
-    <label class="lbl">Thứ tự cột</label><input class="inp" inputmode="numeric" id="pTt" value="${p ? esc(p.thuTu) : ''}" placeholder="tự động">
+    <div class="row2"><div><label class="lbl">Thứ tự cột</label><input class="inp" inputmode="numeric" id="pTt" value="${p ? esc(p.thuTu) : ''}" placeholder="tự động"></div>
+    <div><label class="lbl">Trọng lượng (kg / 1 đơn vị)</label><input class="inp" inputmode="decimal" id="pKg" value="${p && p.trongLuong !== '' && p.trongLuong != null ? esc(p.trongLuong) : ''}" placeholder="tự động: ${fq0(unitKg(p || { donVi: 'kg' }))}"></div></div>
+    <label class="switch"><span>Ẩn cột này khỏi bảng đơn<br><small class="muted">Vẫn bán được khi tạo đơn; cột tự hiện lại vào ngày có đơn bán SP này</small></span><input type="checkbox" id="pAnCot" ${p && truthy(p.anCot) ? 'checked' : ''}></label>
     ${p ? `<p class="hint">Tồn cuối hôm nay: <b>${fq0(p.tonHienTai)}</b>${p.tonTheoHo ? ' (' + HO_KD.map(h => `${h} ${fq0(p.tonTheoHo[h])}`).join(' · ') + ')' : ''}.</p>` : ''}
     <p class="hint">Muốn nhập / sửa số tồn: vào tab <b>Đơn hàng</b> → nút <b>📦 Kiểm kho</b> (nhập theo từng hộ).</p>
   </div>
@@ -1154,7 +1178,8 @@ function openProductForm(id) {
 async function saveProductForm(id, btn) {
   const p = prods().find(x => x.id === id);
   const product = { id: id || '', ten: $('#pTen').value.trim(), donVi: $('#pDv').value.trim(), tenHoaDon: $('#pHd').value.trim() || $('#pTen').value.trim(),
-    giaNhap: parseMoney($('#pGn').value), giaBan: parseMoney($('#pGb').value), thuTu: $('#pTt').value.trim() };
+    giaNhap: parseMoney($('#pGn').value), giaBan: parseMoney($('#pGb').value), thuTu: $('#pTt').value.trim(),
+    anCot: $('#pAnCot').checked, trongLuong: $('#pKg').value.trim().replace(',', '.') };
   if (!product.ten) return toast('Chưa nhập tên sản phẩm', true);
   const req = { product };
   btn.disabled = true;
