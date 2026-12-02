@@ -14,6 +14,8 @@
 <link rel="apple-touch-icon" id="touchIcon" href="">
 <link rel="icon" id="favIcon" href="">
 <script>
+// Link đặt hàng của khách (?s=…&k=…) lỡ mở vào app quản lý -> chuyển sang trang đặt hàng
+(function(){var q=location.search;if(/[?&]s=/.test(q)){location.replace(location.pathname.replace(/[^/]*$/,'')+'dathang.html'+q);}})();
 // Tạo icon màn hình chính (180x180) ngay khi tải trang
 (function(){try{var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d');
 var g=x.createLinearGradient(0,0,180,180);g.addColorStop(0,'#19a85f');g.addColorStop(1,'#0b7a43');
@@ -445,11 +447,13 @@ const grOf = c => { try { const v = c && c.giaRieng; return v ? (typeof v === 's
 // Link trang đặt hàng (dathang.html nằm cùng thư mục với app trên GitHub Pages)
 function orderLink(token) {
   const m = String(S.url).match(/\/macros\/s\/([^/]+)\//);
-  const base = location.href.split(/[?#]/)[0].replace(/[^/]*$/, '') + 'dathang.html';
+  let dir = location.origin + location.pathname;
+  dir = /\/$/.test(dir) ? dir : (/\.[a-z0-9]+$/i.test(dir) ? dir.replace(/[^/]*$/, '') : dir + '/');
+  const base = dir + 'dathang.html';
   return base + '?s=' + (m ? m[1] : encodeURIComponent(S.url)) + (token ? '&k=' + token : '');
 }
 async function shareLink(url, title) {
-  if (navigator.share) { try { await navigator.share({ title, text: title, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (navigator.share) { try { await navigator.share({ title, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); toast('Đã copy link – dán vào Zalo gửi khách'); }
   catch (e) { prompt('Copy link này gửi khách:', url); }
 }
@@ -755,7 +759,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
