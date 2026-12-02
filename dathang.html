@@ -169,7 +169,7 @@ $('#send').addEventListener('click', async () => {
     $('#bar').style.display = 'none';
     $('#main').innerHTML = `<div class="card ok"><div class="big">✅</div><h2>Đã gửi đơn thành công!</h2>
       <div class="thanks">Cảm ơn quý khách: <b>${esc(r.tenKhach || (M.customer && M.customer.ten) || req.ten || '')}</b></div>
-      <div class="nhan"><span>Nhận hàng dự kiến</span><span>${dmy(r.ngay)}</span></div>
+      <div class="nhan"><span>Nhận hàng dự kiến</span><span>${dmy(r.ngayNhan || r.ngay)}</span></div>
       <table>${M.products.filter(p => num(qty[p.id]) > 0).map(p => `<tr><td>${esc(p.ten)}</td><td>${String(qty[p.id]).replace('.', ',')} ${esc(p.donVi)}</td></tr>`).join('')}
       <tr><td>Tiền hàng</td><td>${money(r.tongHang)}</td></tr>
       ${r.thungXop ? `<tr><td>Thùng xốp${r.slThungXop ? ` (${r.slThungXop} thùng)` : ''}</td><td>${money(r.thungXop)}</td></tr>` : ''}
