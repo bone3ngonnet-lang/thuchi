@@ -440,6 +440,19 @@ function unitKg(p) {
   return 0;
 }
 const prodMap = () => { const m = {}; prods().forEach(p => m[p.id] = p); return m; };
+// Bảng giá riêng của khách: {spId: giá}
+const grOf = c => { try { const v = c && c.giaRieng; return v ? (typeof v === 'string' ? JSON.parse(v) : v) : {}; } catch (e) { return {}; } };
+// Link trang đặt hàng (dathang.html nằm cùng thư mục với app trên GitHub Pages)
+function orderLink(token) {
+  const m = String(S.url).match(/\/macros\/s\/([^/]+)\//);
+  const base = location.href.split(/[?#]/)[0].replace(/[^/]*$/, '') + 'dathang.html';
+  return base + '?s=' + (m ? m[1] : encodeURIComponent(S.url)) + (token ? '&k=' + token : '');
+}
+async function shareLink(url, title) {
+  if (navigator.share) { try { await navigator.share({ title, text: title, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('Đã copy link – dán vào Zalo gửi khách'); }
+  catch (e) { prompt('Copy link này gửi khách:', url); }
+}
 const custById = id => (S.master ? S.master.customers.find(c => c.id === id) : null);
 const sortedOrders = () => S.day.orders.slice().sort((a, b) => num(a.thuTu) - num(b.thuTu));
 const settings = () => S.master.settings;
@@ -575,7 +588,7 @@ function renderDon() {
     const m = {};
     o.items.forEach(it => m[it.spId] = (m[it.spId] || 0) + num(it.soLuong));
     const c = custById(o.khachId);
-    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky c1"><div class="cn">${esc(o.tenKhach)}</div>${c && c.diaChi ? `<small>${esc(c.diaChi)}</small>` : ''}</td>
+    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky c1"><div class="cn">${o.nguon === 'web' ? '🌐 ' : ''}${esc(o.tenKhach)}</div>${c && c.diaChi ? `<small>${esc(c.diaChi)}</small>` : ''}</td>
       <td class="sticky c2 hokd">${esc(o.hoKD || '')}</td>
       ${ps.map(p => `<td>${fq(m[p.id])}</td>`).join('')}<td class="mcell">${money(o.tongTien)}</td></tr>`;
   });
@@ -742,7 +755,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '1.9';
+const APP_VERSION = '2.0';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -755,6 +768,9 @@ function pickCustomer(id) {
   f.khachId = c.id; f.tenKhach = c.ten; f.hoKD = c.hoKD || f.hoKD || '';
   f.phiShip = num(c.phiShip); f.giaThungXop = num(c.giaThungXop);
   f.slThungXop = num(c.giaThungXop) > 0 ? 1 : 0;
+  // Áp bảng giá riêng của khách (nếu có)
+  const gr = grOf(c);
+  Object.keys(f.items).forEach(id => { if (num(gr[id]) > 0) f.items[id].gia = num(gr[id]); });
   renderOrderForm();
 }
 
@@ -1342,6 +1358,10 @@ function renderDanhMuc() {
       <div class="card"><div class="card-h">Chi trong ngày</div>
       <label class="lbl">Các khoản chi mặc định (mỗi dòng 1 khoản)</label><textarea class="inp" id="stHm" rows="8">${esc(hangMucChi().join('\n'))}</textarea>
       <label class="switch"><span>Cộng tiền thùng xốp khách trả vào Tổng thu</span><input type="checkbox" id="stTx" ${String(st.tinhThungXopVaoThu) !== '0' ? 'checked' : ''}></label></div>
+      <div class="card"><div class="card-h">🌐 Khách đặt hàng online</div>
+      <p class="hint" style="margin-top:0">Link chung cho khách mới: khách tự nhập tên, SĐT, địa chỉ và thấy giá chung. Nếu SĐT trùng khách cũ thì đơn tự gắn vào khách đó (tính giá riêng, hộ mặc định).<br>Khách quen: mở khách hàng › <b>Gửi link đặt hàng riêng</b>.</p>
+      <button class="btn blue full" data-act="pubLink">🔗 Gửi link đặt hàng chung</button>
+      <p class="hint">Đơn khách gửi vào bảng đơn ngay, có dấu 🌐. Bấm ⟳ để tải đơn mới. Khách mới chưa có hộ → đơn báo "chưa chọn hộ", chạm tên khách › Sửa đơn để chọn.</p></div>
       <div class="card"><div class="card-h">Chi cá nhân (tab Chi)</div>
       <label class="lbl">Các mục chi cá nhân – mỗi dòng 1 mục (đổi tên / xóa / sắp xếp tại đây)</label><textarea class="inp" id="stCn" rows="4">${esc(mucCN().join('\n'))}</textarea>
       <p class="hint">Đổi tên mục thì các khoản đã nhập dưới tên cũ sẽ không hiện trong mục mới.</p></div>
@@ -1406,7 +1426,7 @@ async function saveProductForm(id, btn) {
 let custReturnToOrder = false;
 function openCustomerForm(id, preset) {
   const c = (S.master.customers.find(x => x.id === id)) || Object.assign({ ten: '', diaChi: '', sdt: '', phiShip: 0, giaThungXop: 0, ghiChu: '', guiXe: false, nhaXe: '', sdtNhaXe: '', viTriXe: '', diemGiao: '' }, preset || {});
-  const gx = truthy(c.guiXe);
+  const gx = truthy(c.guiXe), gr = grOf(c);
   openSheet(`<div class="sheet-head"><h3>${id ? 'Sửa khách hàng' : 'Thêm khách hàng'}</h3><button class="x" data-act="closeSheet">✕</button></div>
   <div class="sheet-body">
     <label class="lbl">Tên khách hàng *</label><input class="inp" id="cTen" value="${esc(c.ten)}">
@@ -1423,6 +1443,12 @@ function openCustomerForm(id, preset) {
       <label class="lbl">Vị trí xe trong bến</label><input class="inp" id="cVt" value="${esc(c.viTriXe)}" placeholder="VD: Đối diện D8 dãy số 9">
       <label class="lbl">Địa chỉ bến xe / chành (điểm giao trên lộ trình)</label><textarea class="inp" id="cDg" rows="2" placeholder="VD: Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh">${esc(c.diemGiao)}</textarea>
     </div>
+    <details class="card" style="margin-top:12px;padding:10px 12px" ${Object.keys(gr).length ? 'open' : ''}><summary style="font-weight:700">💲 Bảng giá riêng ${Object.keys(gr).length ? `(${Object.keys(gr).length} SP)` : '(trống = giá chung)'}</summary>
+      <p class="hint">Chỉ điền SP nào khách được giá khác. Để trống = dùng giá chung. Tự áp khi tạo đơn và trên link đặt hàng riêng.</p>
+      ${activeProducts().map(p => `<div class="kv"><span>${esc(p.ten)} <small class="muted">${esc(p.donVi)}</small></span><input class="money" inputmode="numeric" data-gr="${esc(p.id)}" value="${moneyIn(gr[p.id])}" placeholder="${money(p.giaBan)}"></div>`).join('')}
+    </details>
+    ${id ? `<button class="btn blue full" style="margin-top:12px" data-act="custLink" data-id="${esc(id)}">🔗 Gửi link đặt hàng riêng cho khách</button>
+      <p class="hint">Khách mở link thấy đúng tên & giá riêng, bấm Gửi là đơn vào bảng ngay (hộ ${esc(c.hoKD || 'chưa chọn')}).</p>` : ''}
   </div>
   <div class="sheet-foot"><div class="btn-row">${id ? `<button class="btn danger" data-act="delCustomer" data-id="${esc(id)}">Xóa</button>` : ''}<button class="btn" style="flex:2" data-act="saveCustomer" data-id="${esc(id || '')}">Lưu</button></div></div>`);
 }
@@ -1431,7 +1457,8 @@ async function saveCustomerForm(id, btn) {
   const customer = { id: id || '', ten: $('#cTen').value.trim(), diaChi: $('#cDc').value.trim(), sdt: $('#cSdt').value.trim(),
     phiShip: parseMoney($('#cShip').value), giaThungXop: parseMoney($('#cTx').value), ghiChu: $('#cNote').value.trim(),
     guiXe: $('#cGx').checked, nhaXe: $('#cNx').value.trim(), sdtNhaXe: $('#cNxSdt').value.trim(), viTriXe: $('#cVt').value.trim(), diemGiao: $('#cDg').value.trim(),
-    hoKD: (document.querySelector('#sheet .hokd-pick button.on') || { dataset: {} }).dataset.k || '' };
+    hoKD: (document.querySelector('#sheet .hokd-pick button.on') || { dataset: {} }).dataset.k || '',
+    giaRieng: (() => { const o = grOf(S.master.customers.find(x => x.id === id)); document.querySelectorAll('#sheet [data-gr]').forEach(i => delete o[i.dataset.gr]); document.querySelectorAll('#sheet [data-gr]').forEach(i => { const g = parseMoney(i.value); if (g > 0) o[i.dataset.gr] = g; }); return o; })() };
   if (!customer.ten) return toast('Chưa nhập tên khách hàng', true);
   btn.disabled = true;
   try {
@@ -1519,6 +1546,13 @@ const ACT = {
     LS.set('master', JSON.stringify(S.master));
     S.chiMuc = n; renderChi(); toast('Đã thêm mục ' + n);
   }),
+  custLink: el => run(async () => {
+    const c = custById(el.dataset.id);
+    const k = await api('custLink', { id: el.dataset.id });
+    if (c) c.maDatHang = k;
+    await shareLink(orderLink(k), `Link đặt hàng 3Ngon cho ${c ? c.ten : 'khách'}`);
+  }),
+  pubLink: () => run(() => shareLink(orderLink(''), 'Link đặt hàng 3Ngon')),
   newCN: () => openCNForm(null),
   editCN: el => openCNForm(S.cn.rows.find(x => x.id === el.dataset.id)),
   saveCN: el => saveCN(el),
