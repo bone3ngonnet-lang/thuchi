@@ -14,6 +14,8 @@
 <link rel="apple-touch-icon" id="touchIcon" href="">
 <link rel="icon" id="favIcon" href="">
 <script>
+// Link đặt hàng của khách (?s=…&k=…) lỡ mở vào app quản lý -> chuyển sang trang đặt hàng
+(function(){var q=location.search;if(/[?&]s=/.test(q)){location.replace(location.pathname.replace(/[^/]*$/,'')+'dathang.html'+q);}})();
 // Tạo icon màn hình chính (180x180) ngay khi tải trang
 (function(){try{var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d');
 var g=x.createLinearGradient(0,0,180,180);g.addColorStop(0,'#19a85f');g.addColorStop(1,'#0b7a43');
@@ -440,6 +442,36 @@ function unitKg(p) {
   return 0;
 }
 const prodMap = () => { const m = {}; prods().forEach(p => m[p.id] = p); return m; };
+// Thùng xốp (khách gửi chành / nhà xe) – giống Code.gs
+const BANG_TX = [[12, 35000], [22, 50000], [35, 60000], [50, 75000]];
+function thungXopTheoKg(kg) {
+  const n = Math.max(1, Math.ceil(r3(kg) / 50)), per = kg / n;
+  const t = BANG_TX.find(x => per <= x[0]) || BANG_TX[BANG_TX.length - 1];
+  return { sl: n, gia: t[1] };
+}
+// Trả null nếu khách không gửi chành (giữ cách cũ: theo giá thùng xốp của khách)
+function thungXopKhach(c, kg) {
+  if (!c || !truthy(c.guiXe)) return null;
+  const k = String(c.kieuThungXop || '').trim();
+  if (k === 'khong') return { sl: 0, gia: 0 };
+  if (num(k) > 0) return { sl: 1, gia: num(k) };
+  return thungXopTheoKg(kg);
+}
+// Bảng giá riêng của khách: {spId: giá}
+const grOf = c => { try { const v = c && c.giaRieng; return v ? (typeof v === 'string' ? JSON.parse(v) : v) : {}; } catch (e) { return {}; } };
+// Link trang đặt hàng (dathang.html nằm cùng thư mục với app trên GitHub Pages)
+function orderLink(token) {
+  const m = String(S.url).match(/\/macros\/s\/([^/]+)\//);
+  let dir = location.origin + location.pathname;
+  dir = /\/$/.test(dir) ? dir : (/\.[a-z0-9]+$/i.test(dir) ? dir.replace(/[^/]*$/, '') : dir + '/');
+  const base = dir + 'dathang.html';
+  return base + '?s=' + (m ? m[1] : encodeURIComponent(S.url)) + (token ? '&k=' + token : '');
+}
+async function shareLink(url, title) {
+  if (navigator.share) { try { await navigator.share({ title, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('Đã copy link – dán vào Zalo gửi khách'); }
+  catch (e) { prompt('Copy link này gửi khách:', url); }
+}
 const custById = id => (S.master ? S.master.customers.find(c => c.id === id) : null);
 const sortedOrders = () => S.day.orders.slice().sort((a, b) => num(a.thuTu) - num(b.thuTu));
 const settings = () => S.master.settings;
@@ -575,7 +607,7 @@ function renderDon() {
     const m = {};
     o.items.forEach(it => m[it.spId] = (m[it.spId] || 0) + num(it.soLuong));
     const c = custById(o.khachId);
-    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky c1"><div class="cn">${esc(o.tenKhach)}</div>${c && c.diaChi ? `<small>${esc(c.diaChi)}</small>` : ''}</td>
+    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky c1"><div class="cn">${o.nguon === 'web' ? '🌐 ' : ''}${esc(o.tenKhach)}</div>${c && c.diaChi ? `<small>${esc(c.diaChi)}</small>` : ''}</td>
       <td class="sticky c2 hokd">${esc(o.hoKD || '')}</td>
       ${ps.map(p => `<td>${fq(m[p.id])}</td>`).join('')}<td class="mcell">${money(o.tongTien)}</td></tr>`;
   });
@@ -674,6 +706,7 @@ function openOrderForm(o) {
     : { id: '', ngay: S.date, hoKD: '', khachId: '', tenKhach: '', phiShip: 0, slThungXop: 0, giaThungXop: 0, ghiChu: '', items: {}, orig: {} };
   activeProducts().forEach(p => S.form.items[p.id] = { sl: 0, gia: num(p.giaBan) });
   if (o) o.items.forEach(it => { S.form.items[it.spId] = { sl: num(it.soLuong), gia: num(it.giaBan), tenSp: it.tenSp }; S.form.orig[it.spId] = num(it.soLuong); });
+  S.form.txManual = !!o; // đơn cũ: giữ nguyên thùng xốp đã lưu; đơn mới: tự tính theo kg
   S.custQuery = '';
   renderOrderForm();
 }
@@ -723,6 +756,19 @@ function refreshOrderCalc() {
   const f = S.form; if (!f || !f.khachId) return;
   const T = dayTotals(), h = HO_KD.includes(f.hoKD) ? f.hoKD : null;
   const sameDay = f.ngay === S.date;
+  // Khách gửi chành: tự nhảy thùng xốp theo trọng lượng (khi chưa sửa tay)
+  if (!f.txManual) {
+    const pm = prodMap();
+    const kg = Object.keys(f.items).reduce((s, id) => s + num(f.items[id].sl) * unitKg(pm[id] || { ten: f.items[id].tenSp }), 0);
+    const has = Object.keys(f.items).some(id => num(f.items[id].sl) > 0);
+    const tx = thungXopKhach(custById(f.khachId), kg);
+    if (tx) {
+      f.slThungXop = has ? tx.sl : 0; f.giaThungXop = tx.gia;
+      const a = document.querySelector('[data-sl="__tx"]'), b = document.querySelector('[data-gia="__tx"]');
+      if (a && document.activeElement !== a) a.value = qIn(f.slThungXop);
+      if (b && document.activeElement !== b) b.value = moneyIn(f.giaThungXop);
+    }
+  }
   let total = 0;
   Object.keys(f.items).forEach(id => {
     const it = f.items[id];
@@ -742,7 +788,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '1.9';
+const APP_VERSION = '2.2';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -755,6 +801,9 @@ function pickCustomer(id) {
   f.khachId = c.id; f.tenKhach = c.ten; f.hoKD = c.hoKD || f.hoKD || '';
   f.phiShip = num(c.phiShip); f.giaThungXop = num(c.giaThungXop);
   f.slThungXop = num(c.giaThungXop) > 0 ? 1 : 0;
+  // Áp bảng giá riêng của khách (nếu có)
+  const gr = grOf(c);
+  Object.keys(f.items).forEach(id => { if (num(gr[id]) > 0) f.items[id].gia = num(gr[id]); });
   renderOrderForm();
 }
 
@@ -1342,6 +1391,10 @@ function renderDanhMuc() {
       <div class="card"><div class="card-h">Chi trong ngày</div>
       <label class="lbl">Các khoản chi mặc định (mỗi dòng 1 khoản)</label><textarea class="inp" id="stHm" rows="8">${esc(hangMucChi().join('\n'))}</textarea>
       <label class="switch"><span>Cộng tiền thùng xốp khách trả vào Tổng thu</span><input type="checkbox" id="stTx" ${String(st.tinhThungXopVaoThu) !== '0' ? 'checked' : ''}></label></div>
+      <div class="card"><div class="card-h">🌐 Khách đặt hàng online</div>
+      <p class="hint" style="margin-top:0">Link chung cho khách mới: khách tự nhập tên, SĐT, địa chỉ và thấy giá chung. Nếu SĐT trùng khách cũ thì đơn tự gắn vào khách đó (tính giá riêng, hộ mặc định).<br>Khách quen: mở khách hàng › <b>Gửi link đặt hàng riêng</b>.</p>
+      <button class="btn blue full" data-act="pubLink">🔗 Gửi link đặt hàng chung</button>
+      <p class="hint">Đơn khách gửi vào bảng đơn ngay, có dấu 🌐. Bấm ⟳ để tải đơn mới. Khách mới chưa có hộ → đơn báo "chưa chọn hộ", chạm tên khách › Sửa đơn để chọn.</p></div>
       <div class="card"><div class="card-h">Chi cá nhân (tab Chi)</div>
       <label class="lbl">Các mục chi cá nhân – mỗi dòng 1 mục (đổi tên / xóa / sắp xếp tại đây)</label><textarea class="inp" id="stCn" rows="4">${esc(mucCN().join('\n'))}</textarea>
       <p class="hint">Đổi tên mục thì các khoản đã nhập dưới tên cũ sẽ không hiện trong mục mới.</p></div>
@@ -1406,7 +1459,7 @@ async function saveProductForm(id, btn) {
 let custReturnToOrder = false;
 function openCustomerForm(id, preset) {
   const c = (S.master.customers.find(x => x.id === id)) || Object.assign({ ten: '', diaChi: '', sdt: '', phiShip: 0, giaThungXop: 0, ghiChu: '', guiXe: false, nhaXe: '', sdtNhaXe: '', viTriXe: '', diemGiao: '' }, preset || {});
-  const gx = truthy(c.guiXe);
+  const gx = truthy(c.guiXe), gr = grOf(c);
   openSheet(`<div class="sheet-head"><h3>${id ? 'Sửa khách hàng' : 'Thêm khách hàng'}</h3><button class="x" data-act="closeSheet">✕</button></div>
   <div class="sheet-body">
     <label class="lbl">Tên khách hàng *</label><input class="inp" id="cTen" value="${esc(c.ten)}">
@@ -1422,7 +1475,17 @@ function openCustomerForm(id, preset) {
       <div><label class="lbl">SĐT nhà xe</label><input class="inp" id="cNxSdt" type="tel" value="${esc(c.sdtNhaXe)}"></div></div>
       <label class="lbl">Vị trí xe trong bến</label><input class="inp" id="cVt" value="${esc(c.viTriXe)}" placeholder="VD: Đối diện D8 dãy số 9">
       <label class="lbl">Địa chỉ bến xe / chành (điểm giao trên lộ trình)</label><textarea class="inp" id="cDg" rows="2" placeholder="VD: Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh">${esc(c.diemGiao)}</textarea>
+      <label class="lbl">Thùng xốp khi lên đơn</label><select class="inp" id="cKtx">
+        ${[['', 'Tự động theo trọng lượng đơn'], ['khong', 'Không tính thùng xốp']].concat(BANG_TX.map(b => [String(b[1]), `Luôn 1 thùng ${money(b[1])} (bất kể kg)`]))
+          .map(([v, l]) => `<option value="${v}" ${String(c.kieuThungXop || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <p class="hint">Tự động: ≤12kg 35.000 · ≤22kg 50.000 · ≤35kg 60.000 · ≤50kg 75.000 · trên 50kg chia đều nhiều thùng.</p>
     </div>
+    <details class="card" style="margin-top:12px;padding:10px 12px" ${Object.keys(gr).length ? 'open' : ''}><summary style="font-weight:700">💲 Bảng giá riêng ${Object.keys(gr).length ? `(${Object.keys(gr).length} SP)` : '(trống = giá chung)'}</summary>
+      <p class="hint">Chỉ điền SP nào khách được giá khác. Để trống = dùng giá chung. Tự áp khi tạo đơn và trên link đặt hàng riêng.</p>
+      ${activeProducts().map(p => `<div class="kv"><span>${esc(p.ten)} <small class="muted">${esc(p.donVi)}</small></span><input class="money" inputmode="numeric" data-gr="${esc(p.id)}" value="${moneyIn(gr[p.id])}" placeholder="${money(p.giaBan)}"></div>`).join('')}
+    </details>
+    ${id ? `<button class="btn blue full" style="margin-top:12px" data-act="custLink" data-id="${esc(id)}">🔗 Gửi link đặt hàng riêng cho khách</button>
+      <p class="hint">Khách mở link thấy đúng tên & giá riêng, bấm Gửi là đơn vào bảng ngay (hộ ${esc(c.hoKD || 'chưa chọn')}).</p>` : ''}
   </div>
   <div class="sheet-foot"><div class="btn-row">${id ? `<button class="btn danger" data-act="delCustomer" data-id="${esc(id)}">Xóa</button>` : ''}<button class="btn" style="flex:2" data-act="saveCustomer" data-id="${esc(id || '')}">Lưu</button></div></div>`);
 }
@@ -1430,8 +1493,10 @@ function openCustomerForm(id, preset) {
 async function saveCustomerForm(id, btn) {
   const customer = { id: id || '', ten: $('#cTen').value.trim(), diaChi: $('#cDc').value.trim(), sdt: $('#cSdt').value.trim(),
     phiShip: parseMoney($('#cShip').value), giaThungXop: parseMoney($('#cTx').value), ghiChu: $('#cNote').value.trim(),
+    kieuThungXop: $('#cKtx').value,
     guiXe: $('#cGx').checked, nhaXe: $('#cNx').value.trim(), sdtNhaXe: $('#cNxSdt').value.trim(), viTriXe: $('#cVt').value.trim(), diemGiao: $('#cDg').value.trim(),
-    hoKD: (document.querySelector('#sheet .hokd-pick button.on') || { dataset: {} }).dataset.k || '' };
+    hoKD: (document.querySelector('#sheet .hokd-pick button.on') || { dataset: {} }).dataset.k || '',
+    giaRieng: (() => { const o = grOf(S.master.customers.find(x => x.id === id)); document.querySelectorAll('#sheet [data-gr]').forEach(i => delete o[i.dataset.gr]); document.querySelectorAll('#sheet [data-gr]').forEach(i => { const g = parseMoney(i.value); if (g > 0) o[i.dataset.gr] = g; }); return o; })() };
   if (!customer.ten) return toast('Chưa nhập tên khách hàng', true);
   btn.disabled = true;
   try {
@@ -1488,7 +1553,7 @@ const ACT = {
   newCustFromOrder: () => { custReturnToOrder = true; const keep = S.form; openCustomerForm('', { ten: S.custQuery }); S.form = keep; },
   step: el => {
     const f = S.form, id = el.dataset.id, d = +el.dataset.d;
-    if (id === '__tx') f.slThungXop = Math.max(0, r3(num(f.slThungXop) + d));
+    if (id === '__tx') { f.slThungXop = Math.max(0, r3(num(f.slThungXop) + d)); f.txManual = true; }
     else f.items[id].sl = Math.max(0, r3(num(f.items[id].sl) + d));
     const inp = document.querySelector(`[data-sl="${CSS.escape(id)}"]`);
     if (inp) inp.value = qIn(id === '__tx' ? f.slThungXop : f.items[id].sl);
@@ -1519,6 +1584,13 @@ const ACT = {
     LS.set('master', JSON.stringify(S.master));
     S.chiMuc = n; renderChi(); toast('Đã thêm mục ' + n);
   }),
+  custLink: el => run(async () => {
+    const c = custById(el.dataset.id);
+    const k = await api('custLink', { id: el.dataset.id });
+    if (c) c.maDatHang = k;
+    await shareLink(orderLink(k), `Link đặt hàng 3Ngon cho ${c ? c.ten : 'khách'}`);
+  }),
+  pubLink: () => run(() => shareLink(orderLink(''), 'Link đặt hàng 3Ngon')),
   newCN: () => openCNForm(null),
   editCN: el => openCNForm(S.cn.rows.find(x => x.id === el.dataset.id)),
   saveCN: el => saveCN(el),
@@ -1595,8 +1667,8 @@ document.addEventListener('input', e => {
   const t = e.target, ds = t.dataset;
   if (t.classList.contains('money')) { const d = t.value.replace(/[^\d]/g, ''); t.value = d ? Number(d).toLocaleString('vi-VN') : ''; }
   if (ds.nhap !== undefined) { const [hk, sp] = ds.nhap.split('|'); (S.nhapDraft[hk] = S.nhapDraft[hk] || {})[sp] = num(t.value); S.nhapDirty = true; updateFooter(); showSaveBar('Lưu nhập kho', saveNhap); return; }
-  if (ds.sl !== undefined && S.form) { const v = num(t.value); if (ds.sl === '__tx') S.form.slThungXop = v; else S.form.items[ds.sl].sl = v; refreshOrderCalc(); return; }
-  if (ds.gia !== undefined && S.form) { const v = parseMoney(t.value); if (ds.gia === '__tx') S.form.giaThungXop = v; else S.form.items[ds.gia].gia = v; refreshOrderCalc(); return; }
+  if (ds.sl !== undefined && S.form) { const v = num(t.value); if (ds.sl === '__tx') { S.form.slThungXop = v; S.form.txManual = true; } else S.form.items[ds.sl].sl = v; refreshOrderCalc(); return; }
+  if (ds.gia !== undefined && S.form) { const v = parseMoney(t.value); if (ds.gia === '__tx') { S.form.giaThungXop = v; S.form.txManual = true; } else S.form.items[ds.gia].gia = v; refreshOrderCalc(); return; }
   if (t.id === 'fShip' && S.form) { S.form.phiShip = parseMoney(t.value); refreshOrderCalc(); return; }
   if (t.id === 'fNote' && S.form) { S.form.ghiChu = t.value; return; }
   if (t.id === 'custSearch') { S.custQuery = t.value; $('#custList').innerHTML = custListHtml(); return; }
