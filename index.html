@@ -85,6 +85,22 @@ nav.tabs button.on{color:var(--pri)}
 .seg{display:flex;background:#e7ebef;border-radius:12px;padding:3px;margin-bottom:12px}
 .seg button{flex:1;border:0;background:none;height:38px;border-radius:10px;font-weight:600;font-size:10px;color:#51606b}
 .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+/* Chi cá nhân */
+.seg.muc{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.seg.muc::-webkit-scrollbar{display:none}
+.seg.muc button{flex:1 0 auto;padding:0 12px;white-space:nowrap;font-size:11px}
+.seg.muc button.add{flex:0 0 auto;color:var(--pri);font-weight:800;font-size:14px}
+.cn-day{font-size:10px;font-weight:700;color:var(--muted);margin:12px 2px 6px;display:flex}
+.cn-day span{flex:1}
+.li .mid small.tags{white-space:normal}
+.cn-photo{position:relative;margin-top:8px}
+.cn-photo img{width:100%;max-height:340px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#f7f8fa;display:block}
+.cn-photo button{position:absolute;top:6px;right:6px;border:0;border-radius:16px;background:rgba(0,0,0,.6);color:#fff;font-weight:700;font-size:11px;padding:6px 10px}
+.loc-btns{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.loc-btns .btn{height:34px;padding:0 10px;font-size:11px;flex:1 0 auto}
+#mapBox{height:58vh;border-radius:10px;border:1px solid var(--line);margin-top:8px}
+.map-search{display:flex;gap:6px}
+.map-search .btn{height:40px;padding:0 12px}
 .alert{border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:10px}
 .alert.red{background:var(--red-soft);color:#a3231a}
 .alert.green{background:var(--pri-soft);color:var(--pri-d)}
@@ -379,7 +395,8 @@ const S = {
   route: null, routeDirty: false,
   rep: { mode: 'tuan', anchor: todayStr(), data: null, key: '' },
   dm: 'sp', custFilter: '', fixedDraft: null,
-  form: null, custQuery: '', saveFn: null
+  form: null, custQuery: '', saveFn: null,
+  chiMuc: 'xuong', cn: { key: '', rows: [] }, cnForm: null
 };
 
 /* =================== GIAO TIẾP API =================== */
@@ -426,6 +443,9 @@ const prodMap = () => { const m = {}; prods().forEach(p => m[p.id] = p); return 
 const custById = id => (S.master ? S.master.customers.find(c => c.id === id) : null);
 const sortedOrders = () => S.day.orders.slice().sort((a, b) => num(a.thuTu) - num(b.thuTu));
 const settings = () => S.master.settings;
+// Các mục chi cá nhân (Nhà, Xe ô tô, mục tự thêm)
+const mucCN = () => { const v = (S.master && S.master.settings.mucChiCaNhan) || ['Nhà', 'Xe ô tô']; return (Array.isArray(v) ? v : String(v || '').split('\n')).map(s => String(s).trim()).filter(Boolean); };
+const mucIcon = m => { const n = norm(m); return /\bnha\b/.test(n) ? '🏠' : /\bxe\b|o to|oto/.test(n) ? '🚗' : '📁'; };
 const hangMucChi = () => { const v = settings().hangMucChi; return (Array.isArray(v) ? v : String(v || '').split('\n')).map(s => String(s).trim()).filter(s => s && norm(s) !== 'bu ship'); };
 
 async function loadMaster() {
@@ -722,7 +742,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -965,9 +985,21 @@ const chiQty = r => (r.soLuong === '' || r.soLuong == null) ? (num(r.gia) ? 1 : 
 const khachTraNgay = () => S.day.orders.reduce((s, o) => s + num(o.phiShip), 0);
 
 function renderChi() {
+  const mucs = mucCN();
+  if (S.chiMuc !== 'xuong' && !mucs.includes(S.chiMuc)) S.chiMuc = 'xuong';
+  $('#title').textContent = S.chiMuc === 'xuong' ? 'Chi trong ngày' : 'Chi · ' + S.chiMuc;
+  if (S.chiMuc === 'xuong') renderChiXuong(); else renderChiCN();
+}
+function chiSegHtml() {
+  return `<div class="seg muc"><button class="${S.chiMuc === 'xuong' ? 'on' : ''}" data-act="chiMuc" data-k="xuong">🏭 Xưởng</button>`
+    + mucCN().map(m => `<button class="${S.chiMuc === m ? 'on' : ''}" data-act="chiMuc" data-k="${esc(m)}">${esc(mucIcon(m))} ${esc(m)}</button>`).join('')
+    + `<button class="add" data-act="addMucCN" title="Thêm mục">＋</button></div>`;
+}
+
+function renderChiXuong() {
   if (!S.chiDraft) initChiDraft();
   const khach = khachTraNgay(), nShip = S.day.orders.filter(o => num(o.phiShip) > 0).length;
-  let h = `<div class="card"><div class="card-h">🚚 Ship trong ngày</div>
+  let h = chiSegHtml() + `<div class="card"><div class="card-h">🚚 Ship trong ngày</div>
     <div class="kv"><span>Tiền thuê ship cả ngày</span><input class="money" inputmode="numeric" id="thueShip" value="${moneyIn(S.thueShipDraft)}" placeholder="0"></div>
     <div class="kv"><span>Khách trả <small class="muted">(${nShip} đơn)</small></span><b>${money(khach)}</b></div>
     <div class="kv strong"><span>Bù ship (mình trả)</span><b id="buShip"></b></div>
@@ -984,6 +1016,170 @@ function renderChi() {
     <button class="btn full" data-act="saveChi">Lưu chi ngày</button>`;
   main().innerHTML = h;
   updateChiCalc();
+}
+
+/* ---- Chi cá nhân: Nhà, Xe ô tô, … (xem theo tháng của ngày đang chọn) ---- */
+const monthRange = s => { const d = parseYmd(s); return { from: ymd(new Date(d.getFullYear(), d.getMonth(), 1)), to: ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)) }; };
+const nowHM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const photoCache = {};
+
+async function renderChiCN() {
+  const muc = S.chiMuc, r = monthRange(S.date), seg = chiSegHtml();
+  if (S.cn.key !== r.from) {
+    main().innerHTML = seg + '<div class="skel"></div><div class="skel" style="margin-top:12px;height:200px"></div>';
+    try { S.cn.rows = await api('listChiCN', r); S.cn.key = r.from; }
+    catch (e) { main().innerHTML = seg + `<div class="alert red">${esc(e.message)}</div>`; return; }
+    if (S.tab !== 'chi' || S.chiMuc !== muc) return;
+  }
+  const rows = S.cn.rows.filter(x => x.muc === muc).sort((a, b) => (b.ngay + b.gio).localeCompare(a.ngay + a.gio));
+  const tot = rows.reduce((s, x) => s + num(x.soTien), 0);
+  const totDay = rows.filter(x => x.ngay === S.date).reduce((s, x) => s + num(x.soTien), 0);
+  const d = parseYmd(S.date);
+  let h = seg + `<div class="card"><div class="kpis">
+      <div class="kpi big lose"><span>${esc(muc)} · tháng ${d.getMonth() + 1}/${d.getFullYear()}</span><b>${money(tot)} đ</b></div>
+      <div class="kpi"><span>Ngày ${d.getDate()}/${d.getMonth() + 1}</span><b>${money(totDay)}</b></div>
+      <div class="kpi"><span>Số khoản</span><b>${rows.length}</b></div></div></div>
+    <button class="btn full" style="margin-bottom:4px" data-act="newCN">＋ Thêm khoản chi ${esc(muc)}</button>`;
+  if (!rows.length) h += `<div class="empty">Tháng này chưa có khoản chi ${esc(muc)}.</div>`;
+  let cur = '';
+  rows.forEach(x => {
+    if (x.ngay !== cur) {
+      cur = x.ngay;
+      const dt = rows.filter(y => y.ngay === cur).reduce((s, y) => s + num(y.soTien), 0);
+      h += `<div class="cn-day"><span>${esc(dayLabel(cur))}</span>${money(dt)}</div>`;
+    }
+    const tags = [x.gio, x.choAi && '👤 ' + x.choAi, x.suKien && '🎯 ' + x.suKien, x.diaDiem && '📍 ' + x.diaDiem].filter(Boolean).map(esc).join(' · ');
+    h += `<div class="li" data-act="editCN" data-id="${esc(x.id)}"><div class="mid"><b>${esc(x.dienGiai || x.suKien || x.muc)}</b><small class="tags">${tags}</small></div>
+      <div class="rt">${money(x.soTien)}${x.anh ? '<small>🧾 có ảnh</small>' : ''}</div></div>`;
+  });
+  h += `<p class="hint">Danh sách theo tháng của ngày đang chọn ở trên. Chạm vào 1 khoản để sửa / xem ảnh.</p>`;
+  main().innerHTML = h;
+}
+
+function openCNForm(entry) {
+  const e = entry ? clone(entry) : { id: '', ngay: S.date, gio: nowHM(), muc: S.chiMuc, soTien: 0, dienGiai: '', suKien: '', choAi: '', diaDiem: '', toaDo: '', anh: '' };
+  S.cnForm = { e, photo: null, removePhoto: false };
+  const uniq = k => [...new Set(S.cn.rows.map(x => String(x[k] || '').trim()).filter(Boolean))];
+  const mucs = mucCN(); if (!mucs.includes(e.muc)) mucs.push(e.muc);
+  openSheet(`<div class="sheet-head"><h3>${e.id ? 'Sửa khoản chi' : 'Thêm khoản chi'}</h3><button class="x" data-act="closeSheet">✕</button></div>
+  <div class="sheet-body">
+    <label class="lbl">Số tiền *</label><input class="inp money" inputmode="numeric" id="cnTien" value="${moneyIn(e.soTien)}" placeholder="0" style="font-size:16px;font-weight:700">
+    <div class="row2"><div><label class="lbl">Ngày</label><input class="inp" type="date" id="cnNgay" value="${esc(e.ngay)}"></div>
+      <div><label class="lbl">Giờ</label><input class="inp" type="time" id="cnGio" value="${esc(e.gio)}"></div></div>
+    <label class="lbl">Mục chi</label><select class="inp" id="cnMuc">${mucs.map(m => `<option ${m === e.muc ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
+    <label class="lbl">Diễn giải</label><textarea class="inp" id="cnDg" rows="2" placeholder="VD: Đổ xăng, tiền điện, đi chợ…">${esc(e.dienGiai)}</textarea>
+    <div class="row2"><div><label class="lbl">Chuyến đi / Sự kiện</label><input class="inp" id="cnSk" list="cnSkList" value="${esc(e.suKien)}" placeholder="VD: Về quê Tết"></div>
+      <div><label class="lbl">Chi cho ai</label><input class="inp" id="cnAi" list="cnAiList" value="${esc(e.choAi)}" placeholder="VD: Con, Mẹ…"></div></div>
+    <datalist id="cnSkList">${uniq('suKien').map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+    <datalist id="cnAiList">${uniq('choAi').map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+    <label class="lbl">Địa điểm</label><textarea class="inp" id="cnDd" rows="2" placeholder="Gõ tên / địa chỉ, hoặc bấm nút bên dưới">${esc(e.diaDiem)}</textarea>
+    <div class="loc-btns"><button class="btn ghost" data-act="cnGps">📍 Vị trí hiện tại</button><button class="btn ghost" data-act="cnMap">🗺 Chọn trên bản đồ</button><button class="btn ghost" data-act="cnOpenMaps">↗ Google Maps</button></div>
+    <small class="muted" id="cnToaDo">${e.toaDo ? 'Tọa độ: ' + esc(e.toaDo) : ''}</small>
+    <label class="lbl">Ảnh hóa đơn</label>
+    <label class="btn ghost full" style="display:flex;align-items:center;justify-content:center">📷 Chụp ảnh / Chọn từ thư viện<input type="file" accept="image/*" id="cnFile" style="display:none"></label>
+    <div id="cnPhotoBox"></div>
+  </div>
+  <div class="sheet-foot"><div class="btn-row">${e.id ? `<button class="btn danger" data-act="delCN" data-id="${esc(e.id)}">Xóa</button>` : ''}<button class="btn" style="flex:2" data-act="saveCN">Lưu</button></div></div>`);
+  renderCNPhoto();
+  if (e.anh && !photoCache[e.anh]) run(async () => {
+    const p = await api('getPhoto', { id: e.anh });
+    photoCache[e.anh] = `data:${p.mime};base64,${p.data}`;
+    if (S.cnForm && S.cnForm.e.anh === e.anh) renderCNPhoto();
+  });
+}
+
+function renderCNPhoto() {
+  const f = S.cnForm, box = $('#cnPhotoBox'); if (!f || !box) return;
+  let src = f.photo;
+  if (!src && f.e.anh && !f.removePhoto) src = photoCache[f.e.anh];
+  if (src) box.innerHTML = `<div class="cn-photo"><img src="${src}" alt="Ảnh hóa đơn"><button data-act="cnRmPhoto">✕ Bỏ ảnh</button></div>`;
+  else if (f.e.anh && !f.removePhoto) box.innerHTML = `<p class="hint">Đang tải ảnh hóa đơn…</p>`;
+  else box.innerHTML = '';
+}
+
+// Thu nhỏ ảnh (cạnh dài tối đa 1400px, JPEG) trước khi gửi lên Drive
+async function resizeImage(file, max = 1400, q = 0.72) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Không đọc được ảnh')); i.src = url; });
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', q);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function setCNLocation(lat, lng, addr) {
+  const f = S.cnForm; if (!f) return;
+  f.e.toaDo = `${lat.toFixed(6)},${lng.toFixed(6)}`;
+  $('#cnToaDo').textContent = 'Tọa độ: ' + f.e.toaDo;
+  if (addr) $('#cnDd').value = addr;
+}
+function getGps() {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error('Máy không hỗ trợ định vị'));
+    navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => rej(new Error('Không lấy được vị trí. Bật Định vị cho Safari trong Cài đặt iPhone.')), { enableHighAccuracy: true, timeout: 15000 });
+  });
+}
+async function cnGps() {
+  setBusy(1);
+  let p; try { p = await getGps(); } finally { setBusy(-1); }
+  const addr = await api('reverseGeocode', p).catch(() => '');
+  setCNLocation(p.lat, p.lng, addr);
+}
+
+// Bản đồ chọn địa điểm (Leaflet + OpenStreetMap, tải khi cần)
+let leafletP = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (!leafletP) leafletP = new Promise((res, rej) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    s.onload = () => res(); s.onerror = () => { leafletP = null; rej(new Error('Không tải được bản đồ. Kiểm tra mạng.')); };
+    document.head.appendChild(s);
+  });
+  return leafletP;
+}
+async function openMapPicker() {
+  await loadLeaflet();
+  const f = S.cnForm; if (!f) return;
+  const lay = document.createElement('div'); lay.id = 'mapLayer';
+  lay.style.cssText = 'position:fixed;inset:0;z-index:60;background:#fff;display:flex;flex-direction:column;padding:calc(var(--sat) + 8px) 12px calc(var(--sab) + 12px)';
+  lay.innerHTML = `<div class="sheet-head" style="padding:4px 0 8px"><h3>Chọn địa điểm</h3><button class="x" data-act="mapClose">✕</button></div>
+    <div class="map-search"><input class="inp" id="mapQ" placeholder="Tìm địa chỉ / tên nơi…" value="${esc($('#cnDd').value)}"><button class="btn blue" data-act="mapFind">Tìm</button><button class="btn ghost" data-act="mapMe">📍</button></div>
+    <div id="mapBox" style="flex:1"></div>
+    <p class="hint" id="mapAddr" style="min-height:16px">Chạm lên bản đồ để chọn điểm.</p>
+    <button class="btn full" data-act="mapOk">Chọn điểm này</button>`;
+  document.body.appendChild(lay);
+  let ll = null;
+  if (f.e.toaDo) { const [a, b] = f.e.toaDo.split(',').map(Number); if (!isNaN(a) && !isNaN(b)) ll = [a, b]; }
+  const map = L.map('mapBox').setView(ll || [10.8231, 106.6297], ll ? 17 : 12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  const mk = L.marker(ll || map.getCenter()).addTo(map);
+  const M = window.__mapPick = { map, mk, picked: !!ll, addr: '' };
+  map.on('click', ev => { mk.setLatLng(ev.latlng); M.picked = true; M.addr = ''; $('#mapAddr').textContent = 'Đã chọn điểm – bấm "Chọn điểm này".'; });
+  setTimeout(() => map.invalidateSize(), 200);
+  if (!ll) getGps().then(p => { if (!M.picked) { map.setView([p.lat, p.lng], 17); mk.setLatLng([p.lat, p.lng]); } }).catch(() => {});
+}
+function closeMapPicker() { const l = $('#mapLayer'); if (l) l.remove(); if (window.__mapPick) { window.__mapPick.map.remove(); window.__mapPick = null; } }
+
+async function saveCN(btn) {
+  const f = S.cnForm, e = f.e;
+  Object.assign(e, { soTien: parseMoney($('#cnTien').value), ngay: $('#cnNgay').value || S.date, gio: $('#cnGio').value, muc: $('#cnMuc').value,
+    dienGiai: $('#cnDg').value.trim(), suKien: $('#cnSk').value.trim(), choAi: $('#cnAi').value.trim(), diaDiem: $('#cnDd').value.trim() });
+  if (!e.soTien) return toast('Chưa nhập số tiền', true);
+  const req = { entry: e };
+  if (f.photo) req.photo = { data: f.photo.split(',')[1], mime: 'image/jpeg' };
+  if (f.removePhoto) req.removePhoto = true;
+  btn.disabled = true;
+  try {
+    const row = await api('saveChiCN', req);
+    if (f.photo && row.anh) photoCache[row.anh] = f.photo;
+    S.cn.rows = S.cn.rows.filter(x => x.id !== row.id);
+    if (monthRange(row.ngay).from === S.cn.key) S.cn.rows.push(row);
+    S.rep.key = ''; closeSheet(); renderChi(); toast('Đã lưu khoản chi');
+  } catch (err) { toast(err.message, true); btn.disabled = false; }
 }
 
 function updateChiCalc() {
@@ -1061,6 +1257,20 @@ function reportHtml(d) {
     <div class="kpi"><span>Doanh thu bán hàng</span><b>${money(doanhThu)}</b></div></div>
     <p class="hint">Lợi nhuận = Tổng thu − Tổng chi${isMonth ? ' − Chi phí cố định' : ''}. Tổng thu = Σ (giá bán − giá nhập) × SL${incTX ? ' + tiền thùng xốp khách trả' : ''}.</p></div>`;
 
+  if (isMonth) {
+    // Ví còn lại = Lợi nhuận tháng − chi cá nhân (Nhà, Xe ô tô, các mục tự thêm)
+    const cn = d.chiCaNhan || {};
+    const keys = mucCN().concat(Object.keys(cn).filter(k => !mucCN().includes(k)));
+    const tongCN = keys.reduce((s, k) => s + num(cn[k]), 0), vi = ln - tongCN;
+    h += `<div class="card"><div class="card-h">👛 Ví còn lại cuối tháng</div><div class="kpis">
+      <div class="kpi big ${vi < 0 ? 'lose' : ''}"><span>Ví còn lại</span><b>${money(vi)} đ</b></div></div>
+      <div class="tbl-wrap"><table class="tbl"><tbody>
+      <tr><td><b>Lợi nhuận tháng</b></td><td><b>${money(ln)}</b></td></tr>
+      ${keys.map(k => `<tr><td>− Chi ${esc(k)}</td><td>${money(cn[k] || 0)}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td>Ví còn lại</td><td>${money(vi)}</td></tr></tfoot></table></div>
+      <p class="hint">Ví còn lại = Lợi nhuận tháng − tổng chi cá nhân (nhập ở tab Chi › ${keys.map(esc).join(' / ')}).</p></div>`;
+  }
+
   h += `<div class="card"><div class="card-h">Bảng thu ${isMonth ? 'tháng' : 'tuần'}</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Sản phẩm</th><th>SL bán</th><th>Giá nhập</th><th>Giá bán</th><th>Thành tiền</th><th>Lợi nhuận</th></tr></thead><tbody>`;
   list.forEach(a => {
     const p = pm[a.spId] || {};
@@ -1132,6 +1342,9 @@ function renderDanhMuc() {
       <div class="card"><div class="card-h">Chi trong ngày</div>
       <label class="lbl">Các khoản chi mặc định (mỗi dòng 1 khoản)</label><textarea class="inp" id="stHm" rows="8">${esc(hangMucChi().join('\n'))}</textarea>
       <label class="switch"><span>Cộng tiền thùng xốp khách trả vào Tổng thu</span><input type="checkbox" id="stTx" ${String(st.tinhThungXopVaoThu) !== '0' ? 'checked' : ''}></label></div>
+      <div class="card"><div class="card-h">Chi cá nhân (tab Chi)</div>
+      <label class="lbl">Các mục chi cá nhân – mỗi dòng 1 mục (đổi tên / xóa / sắp xếp tại đây)</label><textarea class="inp" id="stCn" rows="4">${esc(mucCN().join('\n'))}</textarea>
+      <p class="hint">Đổi tên mục thì các khoản đã nhập dưới tên cũ sẽ không hiện trong mục mới.</p></div>
       <button class="btn full" data-act="saveSettings">Lưu cài đặt</button>
       <div class="card" style="margin-top:12px"><div class="card-h">Kết nối<span class="sp"></span><span class="muted" style="font-size:10px">Phiên bản ${APP_VERSION}</span></div><p class="hint" style="word-break:break-all">${esc(S.url)}</p>
       <button class="btn danger full" data-act="disconnect">Đổi link / mã PIN</button></div>`;
@@ -1241,12 +1454,13 @@ function openSheet(html) {
 }
 function closeSheet() {
   $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on');
-  S.form = null; custReturnToOrder = false;
+  S.form = null; S.cnForm = null; custReturnToOrder = false;
+  closeMapPicker();
 }
 
 /* =================== SỰ KIỆN =================== */
 const ACT = {
-  refresh: () => run(async () => { if (!confirmLeave()) return; await loadMaster(); S.day = null; S.rep.key = ''; S.fixedDraft = null; await render(); toast('Đã tải lại dữ liệu'); }),
+  refresh: () => run(async () => { if (!confirmLeave()) return; await loadMaster(); S.day = null; S.rep.key = ''; S.cn.key = ''; S.fixedDraft = null; await render(); toast('Đã tải lại dữ liệu'); }),
   prevDay: () => goDate(addDays(S.date, -1)),
   nextDay: () => goDate(addDays(S.date, 1)),
   today: () => goDate(todayStr()),
@@ -1291,6 +1505,50 @@ const ACT = {
   optimize: () => run(optimizeRoute),
   addChi: () => { const n = prompt('Tên khoản chi:'); if (n && n.trim()) { S.chiDraft.push({ hangMuc: n.trim(), soLuong: '', gia: 0 }); renderChi(); markChi(); } },
   saveChi: () => run(saveChi),
+  chiMuc: el => {
+    const k = el.dataset.k; if (k === S.chiMuc) return;
+    if (S.chiMuc === 'xuong' && S.chiDirty) { if (!confirm('Chi xưởng có thay đổi chưa lưu. Bỏ qua thay đổi?')) return; S.chiDraft = null; S.chiDirty = false; hideSaveBar(); }
+    S.chiMuc = k; main().scrollTop = 0; renderChi();
+  },
+  addMucCN: () => run(async () => {
+    const n = (prompt('Tên mục chi mới (VD: Du lịch, Con cái, Sức khỏe…):') || '').trim();
+    if (!n) return;
+    const list = mucCN(); if (list.some(m => norm(m) === norm(n))) return toast('Mục này đã có', true);
+    list.push(n);
+    S.master.settings = await api('saveSettings', { settings: { mucChiCaNhan: list } });
+    LS.set('master', JSON.stringify(S.master));
+    S.chiMuc = n; renderChi(); toast('Đã thêm mục ' + n);
+  }),
+  newCN: () => openCNForm(null),
+  editCN: el => openCNForm(S.cn.rows.find(x => x.id === el.dataset.id)),
+  saveCN: el => saveCN(el),
+  delCN: el => {
+    if (!confirm('Xóa khoản chi này?' + (S.cnForm && S.cnForm.e.anh ? ' (Ảnh hóa đơn cũng bị xóa)' : ''))) return;
+    run(async () => { await api('deleteChiCN', { id: el.dataset.id }); S.cn.rows = S.cn.rows.filter(x => x.id !== el.dataset.id); S.rep.key = ''; closeSheet(); renderChi(); toast('Đã xóa'); });
+  },
+  cnRmPhoto: () => { const f = S.cnForm; if (!f) return; if (f.photo) f.photo = null; else f.removePhoto = true; renderCNPhoto(); },
+  cnGps: () => run(cnGps),
+  cnMap: () => run(openMapPicker),
+  cnOpenMaps: () => {
+    const f = S.cnForm, q = f.e.toaDo || $('#cnDd').value.trim();
+    if (!q) return toast('Chưa có địa điểm', true);
+    window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), '_blank');
+  },
+  mapClose: () => closeMapPicker(),
+  mapMe: () => run(async () => { const M = window.__mapPick; const p = await getGps(); M.map.setView([p.lat, p.lng], 17); M.mk.setLatLng([p.lat, p.lng]); M.picked = true; M.addr = ''; }),
+  mapFind: () => run(async () => {
+    const q = $('#mapQ').value.trim(); if (!q) return;
+    const g = await api('geocode', { addr: q });
+    if (!g) return toast('Không tìm thấy địa chỉ này', true);
+    const M = window.__mapPick; M.map.setView([g.lat, g.lng], 17); M.mk.setLatLng([g.lat, g.lng]); M.picked = true; M.addr = g.formatted;
+    $('#mapAddr').textContent = g.formatted;
+  }),
+  mapOk: () => run(async () => {
+    const M = window.__mapPick; if (!M) return;
+    const p = M.mk.getLatLng();
+    const addr = M.addr || await api('reverseGeocode', { lat: p.lat, lng: p.lng }).catch(() => '');
+    closeMapPicker(); setCNLocation(p.lat, p.lng, addr);
+  }),
   repMode: el => { S.rep.mode = el.dataset.m; renderBaoCao(); },
   repPrev: () => shiftRep(-1),
   repNext: () => shiftRep(1),
@@ -1312,7 +1570,8 @@ const ACT = {
   fxSave: () => run(async () => { await api('saveFixed', { rows: S.fixedDraft }); await loadMaster(); S.fixedDraft = null; S.rep.key = ''; renderDanhMuc(); toast('Đã lưu chi phí cố định'); }),
   saveSettings: () => run(async () => {
     const st = { tenCuaHang: $('#stTen').value.trim(), diaChiCuaHang: $('#stDc').value.trim(), sdtCuaHang: $('#stSdt').value.trim(),
-      diaChiXuatPhat: $('#stXp').value.trim(), hangMucChi: $('#stHm').value.split('\n').map(s => s.trim()).filter(Boolean), tinhThungXopVaoThu: $('#stTx').checked ? '1' : '0' };
+      diaChiXuatPhat: $('#stXp').value.trim(), hangMucChi: $('#stHm').value.split('\n').map(s => s.trim()).filter(Boolean), tinhThungXopVaoThu: $('#stTx').checked ? '1' : '0',
+      mucChiCaNhan: $('#stCn').value.split('\n').map(s => s.trim()).filter(Boolean) };
     S.master.settings = await api('saveSettings', { settings: st });
     LS.set('master', JSON.stringify(S.master)); S.chiDraft = null; S.rep.key = '';
     toast('Đã lưu cài đặt');
@@ -1355,6 +1614,10 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'datePick' && e.target.value) goDate(e.target.value);
   if (e.target.id === 'cGx') $('#gxBox').classList.toggle('hidden', !e.target.checked);
+  if (e.target.id === 'cnFile' && e.target.files && e.target.files[0] && S.cnForm) {
+    const file = e.target.files[0]; e.target.value = '';
+    run(async () => { setBusy(1); try { S.cnForm.photo = await resizeImage(file); } finally { setBusy(-1); } renderCNPhoto(); });
+  }
   if (e.target.id === 'fNgay' && S.form) { S.form.ngay = e.target.value; refreshOrderCalc(); }
 });
 
