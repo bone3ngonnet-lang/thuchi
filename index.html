@@ -788,7 +788,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1395,6 +1395,13 @@ function renderDanhMuc() {
       <p class="hint" style="margin-top:0">Link chung cho khách mới: khách tự nhập tên, SĐT, địa chỉ và thấy giá chung. Nếu SĐT trùng khách cũ thì đơn tự gắn vào khách đó (tính giá riêng, hộ mặc định).<br>Khách quen: mở khách hàng › <b>Gửi link đặt hàng riêng</b>.</p>
       <button class="btn blue full" data-act="pubLink">🔗 Gửi link đặt hàng chung</button>
       <p class="hint">Đơn khách gửi vào bảng đơn ngay, có dấu 🌐. Bấm ⟳ để tải đơn mới. Khách mới chưa có hộ → đơn báo "chưa chọn hộ", chạm tên khách › Sửa đơn để chọn.</p></div>
+      <div class="card"><div class="card-h">🔔 Báo khi có đơn online mới</div>
+      <label class="switch"><span>Gửi email báo đơn</span><input type="checkbox" id="stMail" ${String(st.baoEmail) !== '0' ? 'checked' : ''}></label>
+      <label class="lbl">Email nhận (để trống = email Google của bạn)</label><input class="inp" id="stMailTo" type="email" autocomplete="off" value="${esc(st.emailBaoDon || '')}">
+      <label class="lbl">Telegram – token của bot</label><input class="inp" id="stTgTok" autocomplete="off" autocapitalize="off" placeholder="123456789:AAH…" value="${esc(st.telegramToken || '')}">
+      <label class="lbl">Telegram – chat ID (tự điền khi bấm Gửi thử)</label><input class="inp" id="stTgId" autocomplete="off" inputmode="numeric" value="${esc(st.telegramChatId || '')}">
+      <p class="hint">Tạo bot: mở Telegram › tìm <b>@BotFather</b> › gửi <b>/newbot</b> › đặt tên › chép token dán vào trên. Sau đó tìm bot vừa tạo, bấm <b>Bắt đầu</b>, rồi bấm nút dưới.</p>
+      <button class="btn blue full" data-act="testNotify">🔔 Lưu &amp; gửi thử</button></div>
       <div class="card"><div class="card-h">Chi cá nhân (tab Chi)</div>
       <label class="lbl">Các mục chi cá nhân – mỗi dòng 1 mục (đổi tên / xóa / sắp xếp tại đây)</label><textarea class="inp" id="stCn" rows="4">${esc(mucCN().join('\n'))}</textarea>
       <p class="hint">Đổi tên mục thì các khoản đã nhập dưới tên cũ sẽ không hiện trong mục mới.</p></div>
@@ -1404,6 +1411,14 @@ function renderDanhMuc() {
   }
   main().innerHTML = h;
   if (S.dm === 'cd') updateFxTotal();
+}
+
+function settingsForm() {
+  return { tenCuaHang: $('#stTen').value.trim(), diaChiCuaHang: $('#stDc').value.trim(), sdtCuaHang: $('#stSdt').value.trim(),
+    diaChiXuatPhat: $('#stXp').value.trim(), hangMucChi: $('#stHm').value.split('\n').map(s => s.trim()).filter(Boolean), tinhThungXopVaoThu: $('#stTx').checked ? '1' : '0',
+    mucChiCaNhan: $('#stCn').value.split('\n').map(s => s.trim()).filter(Boolean),
+    baoEmail: $('#stMail').checked ? '1' : '0', emailBaoDon: $('#stMailTo').value.trim(),
+    telegramToken: $('#stTgTok').value.trim(), telegramChatId: $('#stTgId').value.trim() };
 }
 
 function customerListHtml() {
@@ -1641,12 +1656,16 @@ const ACT = {
   fxDel: el => { S.fixedDraft.splice(+el.dataset.i, 1); renderDanhMuc(); },
   fxSave: () => run(async () => { await api('saveFixed', { rows: S.fixedDraft }); await loadMaster(); S.fixedDraft = null; S.rep.key = ''; renderDanhMuc(); toast('Đã lưu chi phí cố định'); }),
   saveSettings: () => run(async () => {
-    const st = { tenCuaHang: $('#stTen').value.trim(), diaChiCuaHang: $('#stDc').value.trim(), sdtCuaHang: $('#stSdt').value.trim(),
-      diaChiXuatPhat: $('#stXp').value.trim(), hangMucChi: $('#stHm').value.split('\n').map(s => s.trim()).filter(Boolean), tinhThungXopVaoThu: $('#stTx').checked ? '1' : '0',
-      mucChiCaNhan: $('#stCn').value.split('\n').map(s => s.trim()).filter(Boolean) };
-    S.master.settings = await api('saveSettings', { settings: st });
+    S.master.settings = await api('saveSettings', { settings: settingsForm() });
     LS.set('master', JSON.stringify(S.master)); S.chiDraft = null; S.rep.key = '';
     toast('Đã lưu cài đặt');
+  }),
+  testNotify: () => run(async () => {
+    const r = await api('testNotify', { settings: settingsForm() });
+    S.master.settings = r.settings;
+    LS.set('master', JSON.stringify(S.master)); S.chiDraft = null; S.rep.key = '';
+    $('#stTgId').value = r.settings.telegramChatId || '';
+    alert(r.ketQua.join('\n'));
   }),
   disconnect: () => { if (!confirm('Nhập lại link Web App và mã PIN?')) return; showSetup(); },
   connect: () => connect()
