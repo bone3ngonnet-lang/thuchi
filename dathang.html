@@ -69,6 +69,9 @@ tr.tot td{border:0;font-weight:800;font-size:17px;padding-top:10px}
 .lock{font-size:13px;color:var(--pri-d);margin-top:6px}
 .editing{border-color:var(--pri);background:var(--pri-soft)}
 tr.no td{color:var(--red);font-weight:700}
+.nocard{border-color:#f3b4ae;background:#fff7f6}
+.nocard h2{color:var(--red)}
+.zl{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px;height:44px}
 tr.pay-all td{color:var(--red);font-size:19px;border-top:2px solid var(--ink)}
 </style>
 </head>
@@ -148,6 +151,20 @@ function donCuaToiHtml() {
     <p class="hint" style="margin-bottom:0">Bạn có thể sửa hoặc hủy đơn <b>trong ngày đặt</b> (đến 23:59 hôm nay), khi cửa hàng chưa chốt đơn.</p></div>`;
 }
 
+// Công nợ khách (link riêng): hiện ngay khi mở trang
+function congNoHtml() {
+  const n = M.congNo;
+  if (!n || !(n.tong > 0) || EDIT) return '';
+  const nhan = d => d.loai === 'nocu'
+    ? (d.ngay ? `Đơn ngày ${ddmm(d.ngay)}` : 'Nợ cũ') + (d.ghiChu && !/^Nợ đầu kỳ/.test(d.ghiChu) ? ` <span class="hint">(${esc(d.ghiChu)})</span>` : '')
+    : (d.ngay === M.homNay ? `Đơn hôm nay (${ddmm(d.ngay)})` : `Đơn ngày ${ddmm(d.ngay)}`) + (d.tongTien && d.tongTien !== d.soTien ? ` <span class="hint">(còn lại)</span>` : '');
+  return `<div class="card nocard"><h2>⚠️ Công nợ hiện tại</h2>
+    <table>${n.ds.map(d => `<tr><td>${nhan(d)}</td><td>${money(d.soTien)} đ</td></tr>`).join('')}
+    <tr class="tot pay-all"><td>Tổng nợ</td><td>${money(n.tong)} đ</td></tr></table>
+    <p class="hint" style="margin:8px 0 0">Nếu quý khách đã thanh toán đơn cũ, vui lòng liên hệ Zalo để cửa hàng cập nhật lại công nợ.</p>
+    ${M.zalo ? `<a class="btn ghost full zl" href="https://zalo.me/${esc(M.zalo)}" target="_blank" rel="noopener">💬 Nhắn Zalo cửa hàng</a>` : ''}</div>`;
+}
+
 function startEdit(o) {
   EDIT = o;
   Object.keys(qty).forEach(k => delete qty[k]);
@@ -162,9 +179,9 @@ function render() {
   let h = '';
   if (EDIT) h += `<div class="card editing"><b>✏️ Đang sửa đơn ngày ${ddmm(EDIT.ngay)}</b><div class="hint">Đổi số lượng rồi bấm <b>Cập nhật đơn</b>.</div>
       <button class="btn ghost sm" id="stopEdit" style="margin-top:8px">Bỏ sửa</button></div>`;
-  h += donCuaToiHtml();
   if (c) h += `<div class="card hello">Xin chào <b>${esc(c.ten)}</b> 👋<div class="hint">${esc([c.sdt, c.diaChi].filter(Boolean).join(' · '))}</div></div>`;
-  else if (!EDIT) h += `<div class="card"><h2>Thông tin người nhận</h2>
+  h += congNoHtml() + donCuaToiHtml();
+  if (!c && !EDIT) h += `<div class="card"><h2>Thông tin người nhận</h2>
       <label class="lbl">Tên *</label><input class="inp" id="ten" value="${esc(LS.get('ten'))}" autocomplete="name">
       <label class="lbl">Số điện thoại *</label><input class="inp" id="sdt" type="tel" value="${esc(LS.get('sdt'))}" autocomplete="tel">
       <label class="lbl">Địa chỉ giao hàng *</label><textarea class="inp" id="dc" rows="2" autocomplete="street-address">${esc(LS.get('dc'))}</textarea></div>`;
@@ -195,8 +212,7 @@ document.addEventListener('click', async e => {
     try {
       await api('pubCancelOrder', { id: o.id, ma: o.ma });
       saveMyOrders(myOrders().filter(x => x.id !== o.id));
-      M.donCuaToi = M.donCuaToi.filter(x => x.id !== o.id);
-      render(); alert('Đã hủy đơn.');
+      alert('Đã hủy đơn.'); location.reload(); return;
     } catch (err) { alert(err.message); }
     finally { $('#busy').classList.remove('on'); }
     return;
