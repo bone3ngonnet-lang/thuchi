@@ -708,17 +708,25 @@ async function openNoSheet(khachId) {
   openSheet(`<div class="sheet-head"><h3>📒 Công nợ · ${esc(c ? c.ten : '')}</h3><button class="x" data-act="closeSheet">✕</button></div>
     <div class="sheet-body">
       <div class="no-sum"><span>${no >= 0 ? 'Khách còn nợ' : 'Khách trả dư'}</span><span class="no-big ${no > 0 ? 'owe' : 'paid'}">${money(Math.abs(no))} đ</span></div>
-      <p class="hint" style="margin-top:0">Tính các đơn từ ngày ${esc(dmy(d.batDau))}${d.noDauKy ? ` + nợ đầu kỳ ${money(d.noDauKy)} đ` : ''}.</p>
+      <p class="hint" style="margin-top:0">Tính các đơn từ ngày ${esc(dmy(d.batDau))} + các khoản nợ cũ bên dưới.</p>
       <div class="card"><div class="card-h">💵 Thu nợ</div>
         <div class="row2"><div><label class="lbl">Số tiền</label><input class="inp money" inputmode="numeric" id="tnTien" value="${no > 0 ? moneyIn(no) : ''}" placeholder="0"></div>
         <div><label class="lbl">Ngày</label><input class="inp" type="date" id="tnNgay" value="${todayStr()}"></div></div>
         <label class="lbl">Ghi chú</label><input class="inp" id="tnNote" placeholder="VD: chuyển khoản">
         <button class="btn full" style="margin-top:10px" data-act="thuNoSave" data-id="${esc(khachId)}">Lưu khoản thu</button>
-        <p class="hint">Tiền thu tự trừ vào nợ đầu kỳ trước, rồi đến đơn cũ nhất.</p></div>
+        <p class="hint">Tiền thu tự trừ vào khoản nợ cũ nhất trước (theo ngày).</p></div>
       <div class="card"><div class="card-h">Đơn còn nợ (${donNo.length})</div>
-        ${d.conDauKy > 0 ? `<div class="no-row"><span>Nợ đầu kỳ</span><b class="owe">${money(d.conDauKy)}</b></div>` : ''}
         ${donNo.map(o => `<div class="no-row"><span>${o.nguon === 'web' ? '🌐 ' : ''}Đơn ${esc(dmy(o.ngay))}<small>Tổng ${money(o.tongTien)}${o.daThu ? ` · đã thu ${money(o.daThu)}` : ''}</small></span><b class="owe">${money(o.conNo)}</b></div>`).join('')
-          || (d.conDauKy > 0 ? '' : '<p class="hint">Không có đơn nào còn nợ.</p>')}</div>
+          || '<p class="hint">Không có đơn nào còn nợ.</p>'}</div>
+      <div class="card"><div class="card-h">Nợ cũ (trước khi dùng app)</div>
+        ${d.noCu.map(n => `<div class="no-row"><span>${n.ngay ? 'Đơn ' + esc(dmy(n.ngay)) : '<i>Chưa có ngày</i>'}<small>${money(n.soTien)}${n.ghiChu ? ' · ' + esc(n.ghiChu) : ''}${n.conNo < n.soTien ? ` · ${n.conNo > 0 ? 'còn ' + money(n.conNo) : '✓ đã trả hết'}` : ''}</small></span>
+          <span><b class="${n.conNo > 0 ? 'owe' : 'paid'}">${money(n.conNo)}</b> <button class="link" data-act="delNoCu" data-id="${esc(n.id)}" data-kh="${esc(khachId)}">Xóa</button></span></div>`).join('')
+          || '<p class="hint">Chưa có khoản nợ cũ nào.</p>'}
+        <div class="row2" style="margin-top:8px"><div><label class="lbl">Ngày đơn nợ</label><input class="inp" type="date" id="ncNgay"></div>
+        <div><label class="lbl">Số tiền nợ</label><input class="inp money" inputmode="numeric" id="ncTien" placeholder="0"></div></div>
+        <label class="lbl">Ghi chú</label><input class="inp" id="ncNote" placeholder="VD: đơn bò + pate">
+        <button class="btn ghost full" style="margin-top:10px" data-act="addNoCu" data-id="${esc(khachId)}">＋ Thêm nợ cũ</button>
+        ${d.noCu.some(n => !n.ngay) ? '<p class="hint">Khoản "Chưa có ngày" là số Nợ đầu kỳ nhập trước đây. Muốn gán ngày: thêm lại khoản đó kèm ngày, rồi Xóa khoản cũ.</p>' : ''}</div>
       <div class="card"><div class="card-h">Lịch sử thu nợ</div>
         ${d.thu.map(t => `<div class="no-row"><span>${esc(dmy(t.ngay))}<small>${esc(t.ghiChu || '')}</small></span><span><b class="paid">${money(t.soTien)}</b> <button class="link" data-act="delThu" data-id="${esc(t.id)}" data-kh="${esc(khachId)}">Xóa</button></span></div>`).join('')
           || '<p class="hint">Chưa có khoản thu nợ nào.</p>'}</div>
@@ -846,7 +854,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.5';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1457,7 +1465,7 @@ function renderDanhMuc() {
       <p class="hint">Đơn khách gửi vào bảng đơn ngay, có dấu 🌐. Bấm ⟳ để tải đơn mới. Khách tự sửa / hủy được cho tới khi đơn bị chốt 🔒 (tự chốt khi bạn sửa đơn, in hóa đơn hoặc ghi đã thu). Khách mới chưa có hộ → đơn báo "chưa chọn hộ", chạm tên khách › Sửa đơn để chọn.</p></div>
       <div class="card"><div class="card-h">📒 Công nợ</div>
       <label class="lbl">Tính công nợ từ ngày (đơn trước ngày này coi như đã thu đủ)</label><input class="inp" type="date" id="stNoBd" value="${esc(st.ngayBatDauNo || '')}">
-      <p class="hint">Khách đang nợ từ trước: mở khách hàng › nhập <b>Nợ đầu kỳ</b>. Thu tiền: chạm tên khách trên bảng đơn › <b>Đã thu đủ</b>, hoặc <b>📒 Công nợ khách</b> › Thu nợ (trả gộp nhiều đơn).</p></div>
+      <p class="hint">Khách đang nợ từ trước: mở khách hàng › <b>📒 Công nợ</b> › <b>Thêm nợ cũ</b> (ghi ngày từng đơn nợ). Thu tiền: chạm tên khách trên bảng đơn › <b>Đã thu đủ</b>, hoặc <b>📒 Công nợ khách</b> › Thu nợ (trả gộp nhiều đơn).</p></div>
       <div class="card"><div class="card-h">🔔 Báo khi có đơn online mới</div>
       <label class="switch"><span>Gửi email báo đơn</span><input type="checkbox" id="stMail" ${String(st.baoEmail) !== '0' ? 'checked' : ''}></label>
       <label class="lbl">Email nhận (để trống = email Google của bạn)</label><input class="inp" id="stMailTo" type="email" autocomplete="off" value="${esc(st.emailBaoDon || '')}">
@@ -1550,8 +1558,8 @@ function openCustomerForm(id, preset) {
     <div class="row2"><div><label class="lbl">Phí ship (khách trả)</label><input class="inp money" inputmode="numeric" id="cShip" value="${moneyIn(c.phiShip)}" placeholder="0"></div>
     <div><label class="lbl">Giá thùng xốp</label><input class="inp money" inputmode="numeric" id="cTx" value="${moneyIn(c.giaThungXop)}" placeholder="0"></div></div>
     <label class="lbl">Ghi chú</label><textarea class="inp" id="cNote" rows="2">${esc(c.ghiChu)}</textarea>
-    <label class="lbl">Nợ đầu kỳ (nợ cũ trước ngày ${esc(dmy(settings().ngayBatDauNo || todayStr()))})</label><input class="inp money" inputmode="numeric" id="cNoDk" value="${moneyIn(c.noDauKy)}" placeholder="0">
-    ${id ? `<button class="btn ghost full" style="margin-top:8px" data-act="xemNo" data-id="${esc(id)}">📒 Công nợ hiện tại: <b class="${num(c.congNo) > 0 ? 'owe' : 'paid'}">&nbsp;${money(c.congNo)} đ</b></button>` : ''}
+    ${id ? `<button class="btn ghost full" style="margin-top:8px" data-act="xemNo" data-id="${esc(id)}">📒 Công nợ hiện tại: <b class="${num(c.congNo) > 0 ? 'owe' : 'paid'}">&nbsp;${money(c.congNo)} đ</b></button>
+      <p class="hint">Nợ cũ trước khi dùng app: bấm nút trên › <b>Thêm nợ cũ</b> (ghi ngày đơn nợ).</p>` : ''}
     <label class="switch"><span>Gửi qua nhà xe / chành</span><input type="checkbox" id="cGx" ${gx ? 'checked' : ''}></label>
     <div id="gxBox" class="${gx ? '' : 'hidden'}">
       <div class="row2"><div><label class="lbl">Nhà xe</label><input class="inp" id="cNx" value="${esc(c.nhaXe)}" placeholder="VD: Trung Thành"></div>
@@ -1576,7 +1584,7 @@ function openCustomerForm(id, preset) {
 async function saveCustomerForm(id, btn) {
   const customer = { id: id || '', ten: $('#cTen').value.trim(), diaChi: $('#cDc').value.trim(), sdt: $('#cSdt').value.trim(),
     phiShip: parseMoney($('#cShip').value), giaThungXop: parseMoney($('#cTx').value), ghiChu: $('#cNote').value.trim(),
-    kieuThungXop: $('#cKtx').value, noDauKy: parseMoney($('#cNoDk').value),
+    kieuThungXop: $('#cKtx').value,
     guiXe: $('#cGx').checked, nhaXe: $('#cNx').value.trim(), sdtNhaXe: $('#cNxSdt').value.trim(), viTriXe: $('#cVt').value.trim(), diemGiao: $('#cDg').value.trim(),
     hoKD: (document.querySelector('#sheet .hokd-pick button.on') || { dataset: {} }).dataset.k || '',
     giaRieng: (() => { const o = grOf(S.master.customers.find(x => x.id === id)); document.querySelectorAll('#sheet [data-gr]').forEach(i => delete o[i.dataset.gr]); document.querySelectorAll('#sheet [data-gr]').forEach(i => { const g = parseMoney(i.value); if (g > 0) o[i.dataset.gr] = g; }); return o; })() };
@@ -1645,6 +1653,22 @@ const ACT = {
     try { await api('saveThu', { khachId: el.dataset.id, soTien, ngay: $('#tnNgay').value || todayStr(), ghiChu: $('#tnNote').value.trim() }); }
     finally { el.disabled = false; }
     await afterPay(); await openNoSheet(el.dataset.id); toast('Đã lưu khoản thu ' + money(soTien) + ' đ');
+    if (S.tab === 'danhmuc') renderDanhMuc();
+  }),
+  addNoCu: el => run(async () => {
+    const soTien = parseMoney($('#ncTien').value);
+    if (!soTien) return toast('Chưa nhập số tiền nợ', true);
+    if (!$('#ncNgay').value) return toast('Chưa chọn ngày đơn nợ', true);
+    el.disabled = true;
+    try { await api('saveNoCu', { item: { khachId: el.dataset.id, ngay: $('#ncNgay').value, soTien, ghiChu: $('#ncNote').value.trim() } }); }
+    finally { el.disabled = false; }
+    await afterPay(); await openNoSheet(el.dataset.id); toast('Đã thêm nợ cũ ' + money(soTien) + ' đ');
+    if (S.tab === 'danhmuc') renderDanhMuc();
+  }),
+  delNoCu: el => run(async () => {
+    if (!confirm('Xóa khoản nợ cũ này?')) return;
+    await api('deleteNoCu', { id: el.dataset.id });
+    await afterPay(); await openNoSheet(el.dataset.kh); toast('Đã xóa');
     if (S.tab === 'danhmuc') renderDanhMuc();
   }),
   delThu: el => run(async () => {
