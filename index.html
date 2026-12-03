@@ -769,7 +769,7 @@ function refreshOrderCalc() {
       if (b && document.activeElement !== b) b.value = moneyIn(f.giaThungXop);
     }
   }
-  let total = 0;
+  let total = 0; 
   Object.keys(f.items).forEach(id => {
     const it = f.items[id];
     total += num(it.sl) * num(it.gia);
