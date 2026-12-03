@@ -60,6 +60,16 @@ tr.tot td{border:0;font-weight:800;font-size:17px;padding-top:10px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 #busy{position:fixed;inset:0;background:rgba(255,255,255,.6);display:none;align-items:center;justify-content:center;z-index:9;font-weight:700}
 #busy.on{display:flex}
+.btn.sm{height:38px;padding:0 14px;font-size:14px;border-radius:10px}
+.btn.red{color:var(--red)}
+.myo{padding:10px 0;border-bottom:1px solid #eef1f3}
+.myo:last-of-type{border-bottom:0}
+.myo-h{display:flex;justify-content:space-between;gap:10px}
+.myo-b{display:flex;gap:8px;margin-top:8px}
+.lock{font-size:13px;color:var(--pri-d);margin-top:6px}
+.editing{border-color:var(--pri);background:var(--pri-soft)}
+tr.no td{color:var(--red);font-weight:700}
+tr.pay-all td{color:var(--red);font-size:19px;border-top:2px solid var(--ink)}
 </style>
 </head>
 <body>
@@ -80,6 +90,13 @@ const THU = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 
 const dmy = s => { const [y, m, d] = String(s).split('-').map(Number); const t = new Date(y, m - 1, d); return `${THU[t.getDay()]}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`; };
 const LS = { get: k => { try { return localStorage.getItem('dh_' + k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem('dh_' + k, v); } catch (e) {} } };
 let M = null; const qty = {};
+let EDIT = null; // đơn đang sửa {id, ma, ngay, ghiChu, items}
+// Máy khách nhớ các đơn đã gửi (id + mã sửa) để sửa / hủy khi cửa hàng chưa chốt
+const DKEY = 'don_' + (TOKEN || 'chung');
+const myOrders = () => { try { return JSON.parse(LS.get(DKEY) || '[]'); } catch (e) { return []; } };
+const saveMyOrders = l => LS.set(DKEY, JSON.stringify(l.slice(0, 10)));
+const ddmm = s => { const p = String(s).split('-'); return p[2] + '/' + p[1]; };
+const fq = v => String(r3(v)).replace('.', ',');
 
 async function api(action, data) {
   let res;
@@ -118,11 +135,36 @@ function updTotal() {
   M.products.forEach(p => { const r = document.querySelector(`[data-row="${p.id}"]`); if (r) r.classList.toggle('has', num(qty[p.id]) > 0); });
 }
 
+function donCuaToiHtml() {
+  const list = M.donCuaToi || [];
+  if (!list.length || EDIT) return '';
+  const pm = {}; M.products.forEach(p => pm[p.id] = p);
+  return `<div class="card"><h2>Đơn bạn đã đặt</h2>${list.map(o => `<div class="myo">
+      <div class="myo-h"><b>Đơn ngày ${ddmm(o.ngay)}</b><b>${money(o.tongTien)} đ</b></div>
+      <div class="hint">${o.items.map(it => `${esc((pm[it.spId] || {}).ten || '?')}: ${fq(it.soLuong)} ${esc((pm[it.spId] || {}).donVi || '')}`).join(' · ')}</div>
+      ${o.chot ? `<div class="lock">🔒 Đơn đã được cửa hàng chốt – cần thay đổi vui lòng gọi cửa hàng.</div>`
+        : `<div class="myo-b"><button class="btn ghost sm" data-edit="${esc(o.id)}">✏️ Sửa đơn</button><button class="btn ghost sm red" data-cancel="${esc(o.id)}">Hủy đơn</button></div>`}
+    </div>`).join('')}
+    <p class="hint" style="margin-bottom:0">Bạn có thể sửa hoặc hủy đơn <b>trong ngày đặt</b> (đến 23:59 hôm nay), khi cửa hàng chưa chốt đơn.</p></div>`;
+}
+
+function startEdit(o) {
+  EDIT = o;
+  Object.keys(qty).forEach(k => delete qty[k]);
+  o.items.forEach(it => qty[it.spId] = num(it.soLuong));
+  render();
+  const n = $('#note'); if (n) n.value = o.ghiChu || '';
+  window.scrollTo(0, 0);
+}
+
 function render() {
   const c = M.customer;
   let h = '';
+  if (EDIT) h += `<div class="card editing"><b>✏️ Đang sửa đơn ngày ${ddmm(EDIT.ngay)}</b><div class="hint">Đổi số lượng rồi bấm <b>Cập nhật đơn</b>.</div>
+      <button class="btn ghost sm" id="stopEdit" style="margin-top:8px">Bỏ sửa</button></div>`;
+  h += donCuaToiHtml();
   if (c) h += `<div class="card hello">Xin chào <b>${esc(c.ten)}</b> 👋<div class="hint">${esc([c.sdt, c.diaChi].filter(Boolean).join(' · '))}</div></div>`;
-  else h += `<div class="card"><h2>Thông tin người nhận</h2>
+  else if (!EDIT) h += `<div class="card"><h2>Thông tin người nhận</h2>
       <label class="lbl">Tên *</label><input class="inp" id="ten" value="${esc(LS.get('ten'))}" autocomplete="name">
       <label class="lbl">Số điện thoại *</label><input class="inp" id="sdt" type="tel" value="${esc(LS.get('sdt'))}" autocomplete="tel">
       <label class="lbl">Địa chỉ giao hàng *</label><textarea class="inp" id="dc" rows="2" autocomplete="street-address">${esc(LS.get('dc'))}</textarea></div>`;
@@ -137,10 +179,28 @@ function render() {
       ${M.customer ? '' : '<p class="hint">Chưa gồm phí ship / thùng xốp (nếu có) – cửa hàng sẽ báo lại tổng tiền.</p>'}</div>`;
   $('#main').innerHTML = h;
   $('#bar').style.display = '';
+  $('#send').textContent = EDIT ? 'Cập nhật đơn' : 'Gửi đơn';
   updTotal();
 }
 
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
+  const ed = e.target.closest('[data-edit]');
+  if (ed) { const o = (M.donCuaToi || []).find(x => x.id === ed.dataset.edit); if (o) startEdit(o); return; }
+  if (e.target.closest('#stopEdit')) { EDIT = null; Object.keys(qty).forEach(k => delete qty[k]); render(); return; }
+  const cc = e.target.closest('[data-cancel]');
+  if (cc) {
+    const o = (M.donCuaToi || []).find(x => x.id === cc.dataset.cancel); if (!o) return;
+    if (!confirm(`Hủy đơn ngày ${ddmm(o.ngay)} (${money(o.tongTien)} đ)?`)) return;
+    $('#busy').textContent = 'Đang hủy đơn…'; $('#busy').classList.add('on');
+    try {
+      await api('pubCancelOrder', { id: o.id, ma: o.ma });
+      saveMyOrders(myOrders().filter(x => x.id !== o.id));
+      M.donCuaToi = M.donCuaToi.filter(x => x.id !== o.id);
+      render(); alert('Đã hủy đơn.');
+    } catch (err) { alert(err.message); }
+    finally { $('#busy').classList.remove('on'); }
+    return;
+  }
   const b = e.target.closest('[data-d]');
   if (b) {
     const id = b.dataset.id;
@@ -156,27 +216,43 @@ $('#send').addEventListener('click', async () => {
   const items = M.products.filter(p => num(qty[p.id]) > 0).map(p => ({ spId: p.id, soLuong: r3(num(qty[p.id])) }));
   if (!items.length) return alert('Bạn chưa chọn sản phẩm nào.');
   const req = { k: TOKEN, items, ghiChu: $('#note').value.trim(), web: $('#web').value };
-  if (!M.customer) {
+  if (!M.customer && !EDIT) {
     req.ten = $('#ten').value.trim(); req.sdt = $('#sdt').value.trim(); req.diaChi = $('#dc').value.trim();
     if (!req.ten || !req.sdt || !req.diaChi) return alert('Vui lòng nhập đủ Tên, Số điện thoại và Địa chỉ.');
   }
   const lines = M.products.filter(p => num(qty[p.id]) > 0).map(p => `• ${p.ten}: ${String(qty[p.id]).replace('.', ',')} ${p.donVi}`).join('\n');
-  if (!confirm(`Gửi đơn này?\n\n${lines}${thungXop().sl ? `\n• Thùng xốp: ${thungXop().sl} thùng` : ''}\n\nTổng cộng: ${money(total())} đ\nNhận hàng dự kiến: ${dmy(M.ngayNhan || M.homNay)}`)) return;
-  $('#send').disabled = true; $('#busy').classList.add('on');
+  if (!confirm(`${EDIT ? 'Cập nhật đơn thành' : 'Gửi đơn này'}?\n\n${lines}${thungXop().sl ? `\n• Thùng xốp: ${thungXop().sl} thùng` : ''}\n\nTổng cộng: ${money(total())} đ\nNhận hàng dự kiến: ${dmy(M.ngayNhan || M.homNay)}`)) return;
+  const sua = !!EDIT;
+  $('#send').disabled = true; $('#busy').textContent = sua ? 'Đang cập nhật đơn…' : 'Đang gửi đơn…'; $('#busy').classList.add('on');
   try {
-    const r = await api('pubOrder', req);
-    if (!M.customer) { LS.set('ten', req.ten); LS.set('sdt', req.sdt); LS.set('dc', req.diaChi); }
+    let r;
+    if (sua) r = await api('pubEditOrder', Object.assign(req, { id: EDIT.id, ma: EDIT.ma }));
+    else {
+      r = await api('pubOrder', req);
+      if (!M.customer) { LS.set('ten', req.ten); LS.set('sdt', req.sdt); LS.set('dc', req.diaChi); }
+      saveMyOrders([{ id: r.donId, ma: r.maSua }].concat(myOrders().filter(x => x.id !== r.donId)));
+    }
+    // Cập nhật danh sách "Đơn bạn đã đặt" trên máy
+    const mine = { id: r.donId, ma: r.maSua, ngay: r.ngay, ghiChu: r.ghiChu, tongTien: r.tong, chot: false, items: r.items };
+    M.donCuaToi = [mine].concat((M.donCuaToi || []).filter(x => x.id !== r.donId));
+    EDIT = null;
     $('#bar').style.display = 'none';
-    $('#main').innerHTML = `<div class="card ok"><div class="big">✅</div><h2>Đã gửi đơn thành công!</h2>
+    const no = num(r.congNoCu);
+    $('#main').innerHTML = `<div class="card ok"><div class="big">✅</div><h2>${sua ? 'Đã cập nhật đơn!' : 'Đã gửi đơn thành công!'}</h2>
       <div class="thanks">Cảm ơn quý khách: <b>${esc(r.tenKhach || (M.customer && M.customer.ten) || req.ten || '')}</b></div>
       <div class="nhan"><span>Nhận hàng dự kiến</span><span>${dmy(r.ngayNhan || r.ngay)}</span></div>
       <table>${M.products.filter(p => num(qty[p.id]) > 0).map(p => `<tr><td>${esc(p.ten)}</td><td>${String(qty[p.id]).replace('.', ',')} ${esc(p.donVi)}</td></tr>`).join('')}
       <tr><td>Tiền hàng</td><td>${money(r.tongHang)}</td></tr>
       ${r.thungXop ? `<tr><td>Thùng xốp${r.slThungXop ? ` (${r.slThungXop} thùng)` : ''}</td><td>${money(r.thungXop)}</td></tr>` : ''}
       ${r.phiShip ? `<tr><td>Phí ship</td><td>${money(r.phiShip)}</td></tr>` : ''}
-      <tr class="tot"><td>Tổng cộng</td><td>${money(r.tong)} đ</td></tr></table>
+      <tr class="tot"><td>${no > 0 ? 'Tổng tiền đơn' : 'Tổng cộng'}</td><td>${money(r.tong)} đ</td></tr>
+      ${no > 0 ? `<tr class="no"><td>Công nợ cũ</td><td>${money(no)} đ</td></tr>
+      <tr class="tot pay-all"><td>TỔNG PHẢI TRẢ</td><td>${money(r.tong + no)} đ</td></tr>` : ''}</table>
       <p class="pay">Đơn hàng sẽ được duyệt và xuất kho sau khi nhận được thanh toán thành công.</p>
-      <button class="btn ghost full" style="margin-top:16px" onclick="location.reload()">Đặt đơn khác</button></div>`;
+      <button class="btn ghost full" style="margin-top:16px" id="editAgain">✏️ Sửa đơn này</button>
+      <p class="hint" style="margin:6px 0 0">Bạn có thể sửa hoặc hủy đơn <b>trong ngày đặt</b> (đến 23:59 hôm nay), khi cửa hàng chưa chốt đơn.</p>
+      <button class="btn ghost full" style="margin-top:10px" onclick="location.reload()">Đặt đơn khác</button></div>`;
+    $('#editAgain').onclick = () => startEdit(mine);
     window.scrollTo(0, 0);
   } catch (err) { alert(err.message); }
   finally { $('#send').disabled = false; $('#busy').classList.remove('on'); }
@@ -184,7 +260,13 @@ $('#send').addEventListener('click', async () => {
 
 (async function init() {
   if (!SID) { $('#main').innerHTML = '<div class="err">Link đặt hàng không đúng. Vui lòng liên hệ cửa hàng để lấy link mới.</div>'; return; }
-  try { M = await api('pubMenu', { k: TOKEN }); render(); }
+  try {
+    M = await api('pubMenu', { k: TOKEN, don: myOrders() });
+    // Bỏ các đơn đã quá hạn / bị xóa khỏi bộ nhớ máy
+    const ids = (M.donCuaToi || []).map(o => o.id);
+    saveMyOrders(myOrders().filter(x => ids.includes(x.id)));
+    render();
+  }
   catch (e) { $('#main').innerHTML = `<div class="err">${esc(e.message)}</div><button class="btn full" onclick="location.reload()">Thử lại</button>`; }
 })();
 </script>
