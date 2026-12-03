@@ -130,6 +130,12 @@ table.board{border-collapse:separate;border-spacing:0;font-size:10px;min-width:1
 .board tbody td.sticky .cn{overflow:hidden;text-overflow:ellipsis}
 .board tbody td.sticky small{display:block;font-weight:500;color:var(--muted);font-size:10px}
 .board td.mcell{font-size:10px;color:var(--muted);text-align:right}
+.board td.mcell small{display:block;font-size:9px;font-weight:700;white-space:nowrap}
+.paid{color:#0f8a4b}.owe{color:var(--red)}
+.no-sum{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:10px}
+.no-big{font-size:20px;font-weight:800}
+.no-row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #eef1f3;font-size:12px}
+.no-row small{display:block;color:var(--muted);font-size:10px}
 .board tfoot th,.board tfoot td{background:#f7f8fa}
 .board tfoot th.sticky{background:#eef1f4}
 .board tr.sum td{font-weight:700}
@@ -607,9 +613,9 @@ function renderDon() {
     const m = {};
     o.items.forEach(it => m[it.spId] = (m[it.spId] || 0) + num(it.soLuong));
     const c = custById(o.khachId);
-    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky c1"><div class="cn">${o.nguon === 'web' ? '🌐 ' : ''}${esc(o.tenKhach)}</div>${c && c.diaChi ? `<small>${esc(c.diaChi)}</small>` : ''}</td>
+    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky c1"><div class="cn">${o.nguon === 'web' ? '🌐 ' : ''}${o.nguon === 'web' && o.chot ? '🔒 ' : ''}${esc(o.tenKhach)}</div>${c && c.diaChi ? `<small>${esc(c.diaChi)}</small>` : ''}</td>
       <td class="sticky c2 hokd">${esc(o.hoKD || '')}</td>
-      ${ps.map(p => `<td>${fq(m[p.id])}</td>`).join('')}<td class="mcell">${money(o.tongTien)}</td></tr>`;
+      ${ps.map(p => `<td>${fq(m[p.id])}</td>`).join('')}<td class="mcell">${money(o.tongTien)}${payTag(o)}</td></tr>`;
   });
   if (!orders.length) h += `<tr><td class="sticky c1 muted" style="font-weight:500">Chưa có đơn</td><td class="sticky c2"></td>${ps.map(() => '<td></td>').join('')}<td></td></tr>`;
   const negCell = v => `<td class="${v < 0 ? 'neg' : ''}">${fq0(v)}</td>`;
@@ -685,13 +691,65 @@ async function saveKiemKho(btn) {
   } catch (e) { toast(e.message, true); btn.disabled = false; }
 }
 
+/* ---- Thu tiền / công nợ ---- */
+// Nhãn dưới cột Tiền: đã thu / còn nợ (đơn trước ngày bắt đầu công nợ thì không hiện)
+function payTag(o) {
+  if (!o.tinhNo) return '';
+  if (num(o.conNo) <= 0) return '<small class="paid">✓ đã thu</small>';
+  return `<small class="owe">nợ ${money(o.conNo)}</small>`;
+}
+
+// Sổ công nợ 1 khách: tổng nợ, đơn còn nợ, lịch sử thu nợ, ô thu nợ gộp
+async function openNoSheet(khachId) {
+  const c = custById(khachId);
+  const d = await api('congNoKhach', { khachId });
+  const no = num(d.no);
+  const donNo = d.orders.filter(o => o.conNo > 0);
+  openSheet(`<div class="sheet-head"><h3>📒 Công nợ · ${esc(c ? c.ten : '')}</h3><button class="x" data-act="closeSheet">✕</button></div>
+    <div class="sheet-body">
+      <div class="no-sum"><span>${no >= 0 ? 'Khách còn nợ' : 'Khách trả dư'}</span><span class="no-big ${no > 0 ? 'owe' : 'paid'}">${money(Math.abs(no))} đ</span></div>
+      <p class="hint" style="margin-top:0">Tính các đơn từ ngày ${esc(dmy(d.batDau))}${d.noDauKy ? ` + nợ đầu kỳ ${money(d.noDauKy)} đ` : ''}.</p>
+      <div class="card"><div class="card-h">💵 Thu nợ</div>
+        <div class="row2"><div><label class="lbl">Số tiền</label><input class="inp money" inputmode="numeric" id="tnTien" value="${no > 0 ? moneyIn(no) : ''}" placeholder="0"></div>
+        <div><label class="lbl">Ngày</label><input class="inp" type="date" id="tnNgay" value="${todayStr()}"></div></div>
+        <label class="lbl">Ghi chú</label><input class="inp" id="tnNote" placeholder="VD: chuyển khoản">
+        <button class="btn full" style="margin-top:10px" data-act="thuNoSave" data-id="${esc(khachId)}">Lưu khoản thu</button>
+        <p class="hint">Tiền thu tự trừ vào nợ đầu kỳ trước, rồi đến đơn cũ nhất.</p></div>
+      <div class="card"><div class="card-h">Đơn còn nợ (${donNo.length})</div>
+        ${d.conDauKy > 0 ? `<div class="no-row"><span>Nợ đầu kỳ</span><b class="owe">${money(d.conDauKy)}</b></div>` : ''}
+        ${donNo.map(o => `<div class="no-row"><span>${o.nguon === 'web' ? '🌐 ' : ''}Đơn ${esc(dmy(o.ngay))}<small>Tổng ${money(o.tongTien)}${o.daThu ? ` · đã thu ${money(o.daThu)}` : ''}</small></span><b class="owe">${money(o.conNo)}</b></div>`).join('')
+          || (d.conDauKy > 0 ? '' : '<p class="hint">Không có đơn nào còn nợ.</p>')}</div>
+      <div class="card"><div class="card-h">Lịch sử thu nợ</div>
+        ${d.thu.map(t => `<div class="no-row"><span>${esc(dmy(t.ngay))}<small>${esc(t.ghiChu || '')}</small></span><span><b class="paid">${money(t.soTien)}</b> <button class="link" data-act="delThu" data-id="${esc(t.id)}" data-kh="${esc(khachId)}">Xóa</button></span></div>`).join('')
+          || '<p class="hint">Chưa có khoản thu nợ nào.</p>'}</div>
+    </div>`);
+}
+
+// Sau khi thu tiền: tải lại bảng ngày + công nợ khách
+async function afterPay() {
+  await loadMaster();
+  if (S.day) {
+    const keepNhap = S.nhapDirty ? clone(S.nhapDraft) : null;
+    await loadDay(true);
+    if (keepNhap) { S.nhapDraft = keepNhap; S.nhapDirty = true; showSaveBar('Lưu nhập kho', saveNhap); }
+  }
+  if (S.tab === 'don') renderDon();
+}
+
 /* ---- Menu đơn ---- */
 function orderMenu(id) {
   const o = S.day.orders.find(x => x.id === id); if (!o) return;
   const c = custById(o.khachId);
+  const web = o.nguon === 'web';
   openSheet(`<div class="sheet-head"><h3>${esc(o.tenKhach)}</h3><button class="x" data-act="closeSheet">✕</button></div>
     <div class="sheet-body"><p class="muted" style="margin-top:0">Tổng: <b style="color:var(--ink)">${money(o.tongTien)} đ</b>${o.ghiChu ? ' · ' + esc(o.ghiChu) : ''}</p>
+    ${o.tinhNo ? `<p class="muted" style="margin-top:-4px">Đã thu: <b style="color:var(--ink)">${money(o.daThu)} đ</b> · ${num(o.conNo) > 0 ? `<b class="owe">còn nợ ${money(o.conNo)} đ</b>` : '<b class="paid">✓ đã thu đủ</b>'}</p>` : ''}
+    ${web ? `<p class="hint" style="margin-top:-4px">${o.chot ? '🔒 Đã chốt – khách không tự sửa / hủy được.' : '🔓 Chưa chốt – khách còn tự sửa / hủy được trên link đặt hàng.'}</p>` : ''}
     <div class="menu">
+      ${o.tinhNo && num(o.conNo) > 0 ? `<button data-act="thuDu" data-id="${esc(id)}">💵 Đã thu đủ ${money(num(o.tongTien))} đ</button>` : ''}
+      ${o.tinhNo ? `<button data-act="thuNhap" data-id="${esc(id)}">✍️ Nhập số tiền đã thu</button>` : ''}
+      ${web ? `<button data-act="chotDon" data-id="${esc(id)}" data-v="${o.chot ? '0' : '1'}">${o.chot ? '🔓 Mở khóa cho khách sửa' : '🔒 Chốt đơn (khách hết sửa)'}</button>` : ''}
+      <button data-act="xemNo" data-id="${esc(o.khachId)}">📒 Công nợ khách${c && num(c.congNo) > 0 ? ` (${money(c.congNo)} đ)` : ''}</button>
       <button data-act="editOrder" data-id="${esc(id)}">✏️ Sửa đơn</button>
       <button data-act="invoice" data-id="${esc(id)}">🧾 Xuất hóa đơn</button>
       ${c && c.sdt ? `<a href="tel:${esc(String(c.sdt).replace(/[^\d+]/g, ''))}">📞 Gọi ${esc(c.sdt)}</a>` : ''}
@@ -788,7 +846,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -936,6 +994,8 @@ function drawInvoice(o) {
 let invCanvas = null, invName = '';
 function showInvoice(id) {
   const o = S.day.orders.find(x => x.id === id); if (!o) return;
+  // In hóa đơn đơn online -> tự chốt (khách hết tự sửa)
+  if (o.nguon === 'web' && !o.chot) run(async () => { o.chot = await api('chotDon', { id: o.id }); if (S.tab === 'don') renderDon(); });
   invCanvas = drawInvoice(o);
   invName = `HoaDon_${norm(o.tenKhach).replace(/[^a-z0-9]+/g, '_')}_${o.ngay}.png`;
   openSheet(`<div class="sheet-head"><h3>Hóa đơn · ${esc(o.tenKhach)}</h3><button class="x" data-act="closeSheet">✕</button></div>
@@ -1394,7 +1454,10 @@ function renderDanhMuc() {
       <div class="card"><div class="card-h">🌐 Khách đặt hàng online</div>
       <p class="hint" style="margin-top:0">Link chung cho khách mới: khách tự nhập tên, SĐT, địa chỉ và thấy giá chung. Nếu SĐT trùng khách cũ thì đơn tự gắn vào khách đó (tính giá riêng, hộ mặc định).<br>Khách quen: mở khách hàng › <b>Gửi link đặt hàng riêng</b>.</p>
       <button class="btn blue full" data-act="pubLink">🔗 Gửi link đặt hàng chung</button>
-      <p class="hint">Đơn khách gửi vào bảng đơn ngay, có dấu 🌐. Bấm ⟳ để tải đơn mới. Khách mới chưa có hộ → đơn báo "chưa chọn hộ", chạm tên khách › Sửa đơn để chọn.</p></div>
+      <p class="hint">Đơn khách gửi vào bảng đơn ngay, có dấu 🌐. Bấm ⟳ để tải đơn mới. Khách tự sửa / hủy được cho tới khi đơn bị chốt 🔒 (tự chốt khi bạn sửa đơn, in hóa đơn hoặc ghi đã thu). Khách mới chưa có hộ → đơn báo "chưa chọn hộ", chạm tên khách › Sửa đơn để chọn.</p></div>
+      <div class="card"><div class="card-h">📒 Công nợ</div>
+      <label class="lbl">Tính công nợ từ ngày (đơn trước ngày này coi như đã thu đủ)</label><input class="inp" type="date" id="stNoBd" value="${esc(st.ngayBatDauNo || '')}">
+      <p class="hint">Khách đang nợ từ trước: mở khách hàng › nhập <b>Nợ đầu kỳ</b>. Thu tiền: chạm tên khách trên bảng đơn › <b>Đã thu đủ</b>, hoặc <b>📒 Công nợ khách</b> › Thu nợ (trả gộp nhiều đơn).</p></div>
       <div class="card"><div class="card-h">🔔 Báo khi có đơn online mới</div>
       <label class="switch"><span>Gửi email báo đơn</span><input type="checkbox" id="stMail" ${String(st.baoEmail) !== '0' ? 'checked' : ''}></label>
       <label class="lbl">Email nhận (để trống = email Google của bạn)</label><input class="inp" id="stMailTo" type="email" autocomplete="off" value="${esc(st.emailBaoDon || '')}">
@@ -1418,7 +1481,8 @@ function settingsForm() {
     diaChiXuatPhat: $('#stXp').value.trim(), hangMucChi: $('#stHm').value.split('\n').map(s => s.trim()).filter(Boolean), tinhThungXopVaoThu: $('#stTx').checked ? '1' : '0',
     mucChiCaNhan: $('#stCn').value.split('\n').map(s => s.trim()).filter(Boolean),
     baoEmail: $('#stMail').checked ? '1' : '0', emailBaoDon: $('#stMailTo').value.trim(),
-    telegramToken: $('#stTgTok').value.trim(), telegramChatId: $('#stTgId').value.trim() };
+    telegramToken: $('#stTgTok').value.trim(), telegramChatId: $('#stTgId').value.trim(),
+    ngayBatDauNo: $('#stNoBd').value || settings().ngayBatDauNo || '' };
 }
 
 function customerListHtml() {
@@ -1426,7 +1490,9 @@ function customerListHtml() {
   const list = S.master.customers.filter(c => !q || norm(c.ten + ' ' + c.sdt + ' ' + c.diaChi).includes(q))
     .sort((a, b) => String(a.ten).localeCompare(String(b.ten), 'vi'));
   if (!list.length) return `<div class="empty">Chưa có khách hàng</div>`;
-  return list.map(c => `<div class="li" data-act="editCustomer" data-id="${esc(c.id)}"><div class="mid"><b>${esc(c.ten)} ${c.hoKD ? `<span class="badge hk">${esc(c.hoKD)}</span>` : ''} ${truthy(c.guiXe) ? '<span class="badge">Gửi xe</span>' : ''}</b>
+  const tongNo = S.master.customers.reduce((s, c) => s + Math.max(0, num(c.congNo)), 0);
+  return (tongNo ? `<div class="no-sum"><span>Tổng khách còn nợ</span><span class="owe">${money(tongNo)} đ</span></div>` : '')
+    + list.map(c => `<div class="li" data-act="editCustomer" data-id="${esc(c.id)}"><div class="mid"><b>${esc(c.ten)} ${c.hoKD ? `<span class="badge hk">${esc(c.hoKD)}</span>` : ''} ${truthy(c.guiXe) ? '<span class="badge">Gửi xe</span>' : ''} ${num(c.congNo) > 0 ? `<span class="badge red">nợ ${money(c.congNo)}</span>` : ''}</b>
     <small>${esc([c.sdt, c.diaChi].filter(Boolean).join(' · ') || '—')}</small></div>
     <div class="rt">${money(c.phiShip)}<small>ship · xốp ${money(c.giaThungXop)}</small></div></div>`).join('');
 }
@@ -1484,6 +1550,8 @@ function openCustomerForm(id, preset) {
     <div class="row2"><div><label class="lbl">Phí ship (khách trả)</label><input class="inp money" inputmode="numeric" id="cShip" value="${moneyIn(c.phiShip)}" placeholder="0"></div>
     <div><label class="lbl">Giá thùng xốp</label><input class="inp money" inputmode="numeric" id="cTx" value="${moneyIn(c.giaThungXop)}" placeholder="0"></div></div>
     <label class="lbl">Ghi chú</label><textarea class="inp" id="cNote" rows="2">${esc(c.ghiChu)}</textarea>
+    <label class="lbl">Nợ đầu kỳ (nợ cũ trước ngày ${esc(dmy(settings().ngayBatDauNo || todayStr()))})</label><input class="inp money" inputmode="numeric" id="cNoDk" value="${moneyIn(c.noDauKy)}" placeholder="0">
+    ${id ? `<button class="btn ghost full" style="margin-top:8px" data-act="xemNo" data-id="${esc(id)}">📒 Công nợ hiện tại: <b class="${num(c.congNo) > 0 ? 'owe' : 'paid'}">&nbsp;${money(c.congNo)} đ</b></button>` : ''}
     <label class="switch"><span>Gửi qua nhà xe / chành</span><input type="checkbox" id="cGx" ${gx ? 'checked' : ''}></label>
     <div id="gxBox" class="${gx ? '' : 'hidden'}">
       <div class="row2"><div><label class="lbl">Nhà xe</label><input class="inp" id="cNx" value="${esc(c.nhaXe)}" placeholder="VD: Trung Thành"></div>
@@ -1508,7 +1576,7 @@ function openCustomerForm(id, preset) {
 async function saveCustomerForm(id, btn) {
   const customer = { id: id || '', ten: $('#cTen').value.trim(), diaChi: $('#cDc').value.trim(), sdt: $('#cSdt').value.trim(),
     phiShip: parseMoney($('#cShip').value), giaThungXop: parseMoney($('#cTx').value), ghiChu: $('#cNote').value.trim(),
-    kieuThungXop: $('#cKtx').value,
+    kieuThungXop: $('#cKtx').value, noDauKy: parseMoney($('#cNoDk').value),
     guiXe: $('#cGx').checked, nhaXe: $('#cNx').value.trim(), sdtNhaXe: $('#cNxSdt').value.trim(), viTriXe: $('#cVt').value.trim(), diemGiao: $('#cDg').value.trim(),
     hoKD: (document.querySelector('#sheet .hokd-pick button.on') || { dataset: {} }).dataset.k || '',
     giaRieng: (() => { const o = grOf(S.master.customers.find(x => x.id === id)); document.querySelectorAll('#sheet [data-gr]').forEach(i => delete o[i.dataset.gr]); document.querySelectorAll('#sheet [data-gr]').forEach(i => { const g = parseMoney(i.value); if (g > 0) o[i.dataset.gr] = g; }); return o; })() };
@@ -1551,6 +1619,40 @@ const ACT = {
   orderMenu: el => orderMenu(el.dataset.id),
   editOrder: el => openOrderForm(S.day.orders.find(o => o.id === el.dataset.id)),
   invoice: el => showInvoice(el.dataset.id),
+  thuDu: el => run(async () => {
+    const o = S.day.orders.find(x => x.id === el.dataset.id); if (!o) return;
+    await api('saveThu', { donId: o.id, soTien: num(o.tongTien) });
+    closeSheet(); await afterPay(); toast('Đã ghi thu đủ ' + money(o.tongTien) + ' đ');
+  }),
+  thuNhap: el => run(async () => {
+    const o = S.day.orders.find(x => x.id === el.dataset.id); if (!o) return;
+    const v = prompt(`Số tiền đã thu cho đơn này (tổng ${money(o.tongTien)} đ):`, moneyIn(o.daThu) || moneyIn(o.tongTien));
+    if (v === null) return;
+    await api('saveThu', { donId: o.id, soTien: parseMoney(v) });
+    closeSheet(); await afterPay(); toast('Đã lưu số tiền đã thu');
+  }),
+  chotDon: el => run(async () => {
+    const v = el.dataset.v === '1';
+    const r = await api('chotDon', { id: el.dataset.id, chot: v });
+    const o = S.day.orders.find(x => x.id === el.dataset.id); if (o) o.chot = r;
+    closeSheet(); if (S.tab === 'don') renderDon(); toast(v ? 'Đã chốt đơn' : 'Đã mở khóa – khách sửa được');
+  }),
+  xemNo: el => run(() => openNoSheet(el.dataset.id)),
+  thuNoSave: el => run(async () => {
+    const soTien = parseMoney($('#tnTien').value);
+    if (!soTien) return toast('Chưa nhập số tiền', true);
+    el.disabled = true;
+    try { await api('saveThu', { khachId: el.dataset.id, soTien, ngay: $('#tnNgay').value || todayStr(), ghiChu: $('#tnNote').value.trim() }); }
+    finally { el.disabled = false; }
+    await afterPay(); await openNoSheet(el.dataset.id); toast('Đã lưu khoản thu ' + money(soTien) + ' đ');
+    if (S.tab === 'danhmuc') renderDanhMuc();
+  }),
+  delThu: el => run(async () => {
+    if (!confirm('Xóa khoản thu nợ này?')) return;
+    await api('deleteThu', { id: el.dataset.id });
+    await afterPay(); await openNoSheet(el.dataset.kh); toast('Đã xóa');
+    if (S.tab === 'danhmuc') renderDanhMuc();
+  }),
   shareInv: () => shareInvoice(),
   delOrder: el => {
     const o = S.day.orders.find(x => x.id === el.dataset.id);
