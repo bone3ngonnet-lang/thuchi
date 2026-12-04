@@ -70,8 +70,8 @@ nav.tabs button.on{color:var(--pri)}
 .card{background:var(--card);border-radius:var(--r);border:1px solid var(--line);padding:14px;margin-bottom:12px}
 .card-h{font-weight:700;font-size:12px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .card-h .sp{flex:1}
-.stats{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-bottom:12px}
-.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.stats{display:grid;grid-template-columns:1fr 1.6fr;gap:8px;margin-bottom:8px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:5px 10px;line-height:1.25}
 .stat b{display:block;font-size:15px}
 .stat span{font-size:10px;color:var(--muted)}
 .btn{border:0;border-radius:12px;height:48px;padding:0 18px;font-weight:700;font-size:12px;background:var(--pri);color:#fff}
@@ -103,7 +103,7 @@ nav.tabs button.on{color:var(--pri)}
 #mapBox{height:58vh;border-radius:10px;border:1px solid var(--line);margin-top:8px}
 .map-search{display:flex;gap:6px}
 .map-search .btn{height:40px;padding:0 12px}
-.alert{border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:10px}
+.alert{border-radius:12px;padding:7px 12px;margin-bottom:8px;font-size:10px}
 .alert.red{background:var(--red-soft);color:#a3231a}
 .alert.green{background:var(--pri-soft);color:var(--pri-d)}
 .alert.yellow{background:#fff6d6;color:#7a5a00}
@@ -153,7 +153,7 @@ table.board{border-collapse:separate;border-spacing:0;font-size:10px;min-width:1
 .kk-row .cn small{font-weight:500;color:var(--muted)}
 .kk-row .cn .ginfo{display:block}
 .kk-row input{height:40px;border:1px solid #cfd8de;border-radius:10px;text-align:center;width:100%;background:#fff}
-.board input.qin{width:42px;height:28px;border:1px solid #cfd8de;border-radius:6px;text-align:center;background:#fff;padding:0 1px}
+.board input.qin{width:42px;height:22px;border:1px solid #cfd8de;border-radius:6px;text-align:center;background:#fff;padding:0 1px}
 
 /* Bottom sheet */
 #scrim{position:fixed;inset:0;background:rgba(15,25,35,.38);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
@@ -597,7 +597,7 @@ function renderDon() {
     ${noHo ? `<div class="alert yellow"><b>${noHo} đơn chưa chọn hộ.</b> Chạm vào tên khách → Sửa đơn → chọn LN / KD / TM.</div>` : ''}
     ${ps.some(p => T.tonDau('', p.id)) ? `<div class="alert yellow">Tồn kho chưa chia theo hộ. Bấm <b>📦 Kiểm kho</b> để nhập tồn đầu ngày cho từng hộ.</div>` : ''}
     <div id="thieuBox"></div>
-    <button class="btn ghost full" style="margin-bottom:12px" data-act="kiemKho">📦 Kiểm kho – nhập tồn đầu ngày từng hộ</button>`;
+    <button class="btn ghost full" style="margin-bottom:8px;height:34px" data-act="kiemKho">📦 Kiểm kho – nhập tồn đầu ngày từng hộ</button>`;
 
   // Nhóm dòng: HKD (tổng) + LN/KD/TM (+ "Chưa chia" nếu có dữ liệu cũ)
   const subs = HO_KD.concat(T.hasUnassigned ? [''] : []);
@@ -855,7 +855,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.8';
+const APP_VERSION = '2.9';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
