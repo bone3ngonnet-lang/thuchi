@@ -264,7 +264,7 @@ function render() {
       <label class="lbl">Tên *</label><input class="inp" id="ten" value="${esc(LS.get('ten'))}" autocomplete="name">
       <label class="lbl">Số điện thoại *</label><input class="inp" id="sdt" type="tel" value="${esc(LS.get('sdt'))}" autocomplete="tel">
       <label class="lbl">Địa chỉ giao hàng *</label><textarea class="inp" id="dc" rows="2" autocomplete="street-address">${esc(LS.get('dc'))}</textarea></div>`;
-  h += `<div class="card"><h2>Chọn sản phẩm</h2>${M.products.map(p => `<div class="prow" data-row="${esc(p.id)}"><div class="pinfo"><div class="pn">${esc(p.ten)}</div><div class="pp">${money(p.gia)} đ / ${esc(p.donVi)}</div></div>
+  h += `<div class="card"><h2 style="text-align:center;color:var(--pri-d)">Chọn số lượng rồi bấm gửi đơn</h2>${M.products.map(p => `<div class="prow" data-row="${esc(p.id)}"><div class="pinfo"><div class="pn">${esc(p.ten)}</div><div class="pp">${money(p.gia)} đ / ${esc(p.donVi)}</div></div>
       <div class="stepper"><button data-d="-1" data-id="${esc(p.id)}">−</button><input inputmode="decimal" data-q="${esc(p.id)}" placeholder="0" value="${qty[p.id] ? String(qty[p.id]).replace('.', ',') : ''}"><button data-d="1" data-id="${esc(p.id)}">+</button></div></div>`).join('')}</div>
     <div class="card"><div class="nhan"><span>Nhận hàng dự kiến</span><span>${dmy(M.ngayNhan || M.homNay)}</span></div>
       <p class="hint" style="margin:6px 0 0">Đặt hôm nay – nhận hàng hôm sau. Chủ nhật nghỉ, đơn thứ 7 nhận vào thứ 2.</p>
@@ -334,7 +334,7 @@ $('#send').addEventListener('click', async () => {
     $('#bar').style.display = 'none';
     const no = num(r.congNoCu);
     $('#main').innerHTML = `<div class="card ok"><div class="big">✅</div>${sua ? '<h2>Đã cập nhật đơn!</h2>' : ''}
-      <button class="btn full" style="margin:8px 0 12px;height:auto;min-height:50px;padding:8px 14px;line-height:1.3" id="sharePhieu">📤 Đặt hàng thành công. Gửi qua zalo 3Ngon (Hiển)</button>
+      <button class="btn full" style="margin:8px 0 12px;height:auto;min-height:50px;padding:8px 14px;line-height:1.3" id="sharePhieu">📤 Đặt hàng thành công. Bấm vào đây gửi qua zalo 3Ngon (Hiển)</button>
       <div class="thanks">Cảm ơn quý khách: <b>${esc(r.tenKhach || (M.customer && M.customer.ten) || req.ten || '')}</b></div>
       <div class="nhan"><span>Nhận hàng dự kiến</span><span>${dmy(r.ngayNhan || r.ngay)}</span></div>
       <div class="billbox"><table>${M.products.filter(p => num(qty[p.id]) > 0).map(p => `<tr><td>${esc(p.ten)}</td><td>${String(qty[p.id]).replace('.', ',')} ${esc(p.donVi)}</td></tr>`).join('')}
