@@ -855,7 +855,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.9';
+const APP_VERSION = '2.10';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1556,7 +1556,7 @@ function openProductForm(id) {
     ${p ? `<p class="hint">Tồn cuối hôm nay: <b>${fq0(p.tonHienTai)}</b>${p.tonTheoHo ? ' (' + HO_KD.map(h => `${h} ${fq0(p.tonTheoHo[h])}`).join(' · ') + ')' : ''}.</p>` : ''}
     <p class="hint">Muốn nhập / sửa số tồn: vào tab <b>Đơn hàng</b> → nút <b>📦 Kiểm kho</b> (nhập theo từng hộ).</p>
   </div>
-  <div class="sheet-foot"><div class="btn-row">${p ? `<button class="btn danger" data-act="delProduct" data-id="${esc(p.id)}">Ẩn</button>` : ''}<button class="btn" style="flex:2" data-act="saveProduct" data-id="${p ? esc(p.id) : ''}">Lưu</button></div></div>`);
+  <div class="sheet-foot"><div class="btn-row">${p ? `<button class="btn danger" data-act="delProduct" data-id="${esc(p.id)}">Xóa sản phẩm</button>` : ''}<button class="btn" style="flex:2" data-act="saveProduct" data-id="${p ? esc(p.id) : ''}">Lưu</button></div></div>`);
 }
 
 async function saveProductForm(id, btn) {
@@ -1799,8 +1799,8 @@ const ACT = {
   editProduct: el => openProductForm(el.dataset.id),
   saveProduct: el => saveProductForm(el.dataset.id, el),
   delProduct: el => {
-    if (!confirm('Ẩn sản phẩm này khỏi bảng đơn? (Lịch sử đơn vẫn được giữ)')) return;
-    run(async () => { await api('deleteProduct', { id: el.dataset.id }); await loadMaster(); S.day = null; closeSheet(); renderDanhMuc(); toast('Đã ẩn sản phẩm'); });
+    if (!confirm('Xóa sản phẩm này? (Lịch sử đơn cũ vẫn được giữ)')) return;
+    run(async () => { await api('deleteProduct', { id: el.dataset.id }); await loadMaster(); S.day = null; closeSheet(); renderDanhMuc(); toast('Đã xóa sản phẩm'); });
   },
   editCustomer: el => openCustomerForm(el.dataset.id),
   saveCustomer: el => saveCustomerForm(el.dataset.id, el),
