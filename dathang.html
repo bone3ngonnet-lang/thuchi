@@ -93,6 +93,7 @@ const THU = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 
 const dmy = s => { const [y, m, d] = String(s).split('-').map(Number); const t = new Date(y, m - 1, d); return `${THU[t.getDay()]}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`; };
 const LS = { get: k => { try { return localStorage.getItem('dh_' + k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem('dh_' + k, v); } catch (e) {} } };
 let M = null; const qty = {};
+const XE_NOTE = 'Phí xe tạm tính – cửa hàng trả trước cho nhà xe và sẽ cập nhật theo phí thực tế nhà xe thu.';
 let EDIT = null; // đơn đang sửa {id, ma, ngay, ghiChu, items}
 // Máy khách nhớ các đơn đã gửi (id + mã sửa) để sửa / hủy khi cửa hàng chưa chốt
 const DKEY = 'don_' + (TOKEN || 'chung');
@@ -122,7 +123,8 @@ function thungXop() {
   return { sl: n, gia: b[1] };
 }
 function phiShip() { return (M.customer && tienHang()) ? num(M.customer.phiShip) : 0; }
-function total() { const tx = thungXop(); return tienHang() + tx.sl * tx.gia + phiShip(); }
+function phiXe() { return (M.customer && tienHang()) ? num(M.customer.phiXe) : 0; }
+function total() { const tx = thungXop(); return tienHang() + tx.sl * tx.gia + phiShip() + phiXe(); }
 function updTotal() {
   $('#tot').textContent = money(total()) + ' đ';
   const box = $('#sum');
@@ -132,7 +134,9 @@ function updTotal() {
       <tr><td>Tiền hàng${kg ? ` <span class="hint">(~${String(kg).replace('.', ',')} kg)</span>` : ''}</td><td>${money(tienHang())}</td></tr>
       ${tx.sl ? `<tr><td>Thùng xốp: ${tx.sl} thùng × ${money(tx.gia)}</td><td>${money(tx.sl * tx.gia)}</td></tr>` : ''}
       ${phiShip() ? `<tr><td>Phí ship</td><td>${money(phiShip())}</td></tr>` : ''}
-      <tr class="tot"><td>Tổng cộng</td><td>${money(total())} đ</td></tr></table>`
+      ${phiXe() ? `<tr><td>Phí xe (tạm tính)</td><td>${money(phiXe())}</td></tr>` : ''}
+      <tr class="tot"><td>Tổng cộng</td><td>${money(total())} đ</td></tr></table>
+      ${phiXe() ? `<p class="hint" style="margin:6px 0 0">${XE_NOTE}</p>` : ''}`
       : '<p class="hint" style="margin:0">Chọn sản phẩm để xem tổng tiền.</p>';
   }
   M.products.forEach(p => { const r = document.querySelector(`[data-row="${p.id}"]`); if (r) r.classList.toggle('has', num(qty[p.id]) > 0); });
@@ -261,9 +265,11 @@ $('#send').addEventListener('click', async () => {
       <tr><td>Tiền hàng</td><td>${money(r.tongHang)}</td></tr>
       ${r.thungXop ? `<tr><td>Thùng xốp${r.slThungXop ? ` (${r.slThungXop} thùng)` : ''}</td><td>${money(r.thungXop)}</td></tr>` : ''}
       ${r.phiShip ? `<tr><td>Phí ship</td><td>${money(r.phiShip)}</td></tr>` : ''}
+      ${r.phiXe ? `<tr><td>Phí xe (tạm tính)</td><td>${money(r.phiXe)}</td></tr>` : ''}
       <tr class="tot"><td>${no > 0 ? 'Tổng tiền đơn' : 'Tổng cộng'}</td><td>${money(r.tong)} đ</td></tr>
       ${no > 0 ? `<tr class="no"><td>Công nợ cũ</td><td>${money(no)} đ</td></tr>
       <tr class="tot pay-all"><td>TỔNG PHẢI TRẢ</td><td>${money(r.tong + no)} đ</td></tr>` : ''}</table>
+      ${r.phiXe ? `<p class="hint" style="margin:6px 0 0">${XE_NOTE}</p>` : ''}
       <p class="pay">Đơn hàng sẽ được duyệt và xuất kho sau khi nhận được thanh toán thành công.</p>
       <button class="btn ghost full" style="margin-top:16px" id="editAgain">✏️ Sửa đơn này</button>
       <p class="hint" style="margin:6px 0 0">Bạn có thể sửa hoặc hủy đơn <b>trong ngày đặt</b> (đến 23:59 hôm nay), khi cửa hàng chưa chốt đơn.</p>
