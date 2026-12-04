@@ -855,7 +855,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.6';
+const APP_VERSION = '2.7';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -900,7 +900,22 @@ async function saveOrder(btn, withInv) {
 }
 
 /* =================== HÓA ĐƠN (PNG) =================== */
-function drawInvoice(o) {
+// Mã QR chuyển khoản theo hộ: LN, TM -> QRLN.jpg ; KD -> QRKD.jpg (ảnh nằm cùng thư mục trên GitHub). x,y,w,h = vùng cắt lấy thẻ QR.
+const QR_LN = { src: 'QRLN.jpg', x: 92, y: 150, w: 408, h: 592 };
+const QR_HO = { LN: QR_LN, TM: QR_LN, KD: { src: 'QRKD.jpg', x: 115, y: 288, w: 697, h: 870 } };
+const qrCache = {};
+function loadQR(ho) {
+  const q = QR_HO[ho]; if (!q) return Promise.resolve(null);
+  if (!qrCache[ho]) qrCache[ho] = new Promise(res => {
+    const im = new Image();
+    im.onload = () => { const cv = document.createElement('canvas'); cv.width = q.w; cv.height = q.h; cv.getContext('2d').drawImage(im, q.x, q.y, q.w, q.h, 0, 0, q.w, q.h); res(cv); };
+    im.onerror = () => { delete qrCache[ho]; res(null); };
+    im.src = q.src + '?v=' + APP_VERSION;
+  });
+  return qrCache[ho];
+}
+
+function drawInvoice(o, qr) {
   const c = custById(o.khachId) || { ten: o.tenKhach };
   const st = settings(), pm = prodMap();
   const rows = o.items.filter(it => num(it.soLuong) > 0).map(it => {
@@ -989,6 +1004,14 @@ function drawInvoice(o) {
     // Ghi chú khách hàng (danh mục) + ghi chú đơn, bỏ trùng
     const notes = [c.ghiChu, o.ghiChu].map(s => String(s || '').trim()).filter((s, i, a) => s && a.indexOf(s) === i);
     if (notes.length) { y += 8; L('Ghi chú: ', notes.join(' · ')); }
+    // Mã QR chuyển khoản của hộ
+    if (qr) {
+      y += 30;
+      if (draw) { ctx.strokeStyle = '#9db8cf'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - P, y); ctx.stroke(); }
+      y += 40; T('Quét mã để chuyển khoản: ' + money(total) + ' đ', W / 2, y, { s: 22, b: 1, c: BLUE, a: 'center' });
+      const qw = 360, qh = Math.round(qr.height * qw / qr.width);
+      y += 16; if (draw) ctx.drawImage(qr, (W - qw) / 2, y, qw, qh); y += qh;
+    }
     y += 30;
     if (draw) { ctx.strokeStyle = '#9db8cf'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - P, y); ctx.stroke(); }
     y += 30; T('Cảm ơn quý khách!', W / 2, y, { s: 18, c: '#6b7a86', a: 'center' });
@@ -1003,11 +1026,12 @@ function drawInvoice(o) {
 }
 
 let invCanvas = null, invName = '';
-function showInvoice(id) {
+async function showInvoice(id) {
   const o = S.day.orders.find(x => x.id === id); if (!o) return;
+  const qr = await loadQR(o.hoKD);
   // In hóa đơn đơn online -> tự chốt (khách hết tự sửa)
   if (o.nguon === 'web' && !o.chot) run(async () => { o.chot = await api('chotDon', { id: o.id }); if (S.tab === 'don') renderDon(); });
-  invCanvas = drawInvoice(o);
+  invCanvas = drawInvoice(o, qr);
   invName = `HoaDon_${norm(o.tenKhach).replace(/[^a-z0-9]+/g, '_')}_${o.ngay}.png`;
   openSheet(`<div class="sheet-head"><h3>Hóa đơn · ${esc(o.tenKhach)}</h3><button class="x" data-act="closeSheet">✕</button></div>
     <div class="sheet-body"><img class="inv-img" src="${invCanvas.toDataURL('image/png')}" alt="Hóa đơn"><p class="hint">Mẹo: nhấn giữ vào ảnh để lưu vào Ảnh / sao chép.</p></div>
