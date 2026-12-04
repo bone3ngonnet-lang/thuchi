@@ -71,6 +71,12 @@ tr.tot td{border:0;font-weight:800;font-size:17px;padding-top:10px}
 tr.no td{color:var(--red);font-weight:700}
 .nocard{border-color:#f3b4ae;background:#fff7f6}
 .nocard h2{color:var(--red)}
+.qrbox{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px;text-align:center}
+.qrbox img{display:block;width:100%;max-width:320px;margin:8px auto;border-radius:10px}
+.qrbox img:not([src]){min-height:200px;background:var(--bg)}
+.qr-t{font-weight:700}
+.qr-t b{color:var(--red)}
+#phieuBox img{margin-top:8px}
 .zl{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px;height:44px}
 tr.pay-all td{color:var(--red);font-size:19px;border-top:2px solid var(--ink)}
 </style>
@@ -93,7 +99,74 @@ const THU = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 
 const dmy = s => { const [y, m, d] = String(s).split('-').map(Number); const t = new Date(y, m - 1, d); return `${THU[t.getDay()]}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`; };
 const LS = { get: k => { try { return localStorage.getItem('dh_' + k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem('dh_' + k, v); } catch (e) {} } };
 let M = null; const qty = {};
-const XE_NOTE = 'Phí xe tạm tính – cửa hàng trả trước cho nhà xe và sẽ cập nhật theo phí thực tế nhà xe thu.';
+// Mã QR chuyển khoản theo hộ kinh doanh (ảnh nằm cùng thư mục trên GitHub). x,y,w,h = vùng cắt lấy thẻ QR.
+const QR_LN = { src: 'QRLN.jpg', x: 92, y: 150, w: 408, h: 592 };
+const QR = { LN: QR_LN, TM: QR_LN, KD: { src: 'QRKD.jpg', x: 115, y: 288, w: 697, h: 870 } };
+const qrCache = {};
+function loadQR(ho) {
+  const q = QR[ho]; if (!q) return Promise.resolve(null);
+  if (!qrCache[ho]) qrCache[ho] = new Promise(res => {
+    const im = new Image();
+    im.onload = () => { const cv = document.createElement('canvas'); cv.width = q.w; cv.height = q.h; cv.getContext('2d').drawImage(im, q.x, q.y, q.w, q.h, 0, 0, q.w, q.h); res(cv); };
+    im.onerror = () => res(null);
+    im.src = q.src;
+  });
+  return qrCache[ho];
+}
+
+// Ảnh "Đặt hàng thành công" để khách gửi qua Zalo cho cửa hàng
+function drawPhieu(r, lines, no, qr) {
+  const W = 720, P = 32, F = '-apple-system,"Helvetica Neue",Arial,sans-serif', GREEN = '#0b7a43', RED = '#d93025';
+  function paint(ctx, draw) {
+    const setF = (s, b) => ctx.font = `${b ? '700' : '400'} ${s}px ${F}`;
+    const T = (t, x, y, o = {}) => { if (!draw) return; setF(o.s || 22, o.b); ctx.fillStyle = o.c || '#14212b'; ctx.textAlign = o.a || 'left'; ctx.fillText(String(t), x, y); };
+    const fit = (t, mw, s, b) => { setF(s, b); t = String(t); if (ctx.measureText(t).width <= mw) return t; while (t.length > 1 && ctx.measureText(t + '…').width > mw) t = t.slice(0, -1); return t + '…'; };
+    const line = (y, c, dash) => { if (!draw) return; ctx.save(); if (dash) ctx.setLineDash([4, 4]); ctx.strokeStyle = c || '#c9d3db'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - P, y); ctx.stroke(); ctx.restore(); };
+    if (draw) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, ctx.canvas.height); ctx.fillStyle = GREEN; ctx.fillRect(0, 0, W, 96); }
+    T('✅ ĐẶT HÀNG THÀNH CÔNG', W / 2, 60, { s: 32, b: 1, c: '#fff', a: 'center' });
+    let y = 96 + 46;
+    T(fit('Khách: ' + r.tenKhach, W - 2 * P, 24, 1), P, y, { s: 24, b: 1 });
+    y += 36; T(`Đặt ngày ${dmy(r.ngay)}  ·  Nhận dự kiến ${dmy(r.ngayNhan || r.ngay)}`, P, y, { s: 19, c: '#55636e' });
+    y += 20; line(y);
+    const row = (a, b, o = {}) => { y += o.gap || 38; T(fit(a, W - 2 * P - 220, o.s || 22, o.b), P, y, o); T(b, W - P, y, Object.assign({}, o, { a: 'right' })); };
+    lines.forEach(l => row(l[0], l[1]));
+    y += 16; line(y, null, true);
+    row('Tiền hàng', money(r.tongHang));
+    if (r.thungXop) row(`Thùng xốp${r.slThungXop ? ` (${r.slThungXop} thùng)` : ''}`, money(r.thungXop));
+    if (r.phiShip) row('Phí ship', money(r.phiShip));
+    if (r.phiXe) row('Phí xe (tạm tính)', money(r.phiXe));
+    row(no > 0 ? 'Tổng tiền đơn' : 'TỔNG CỘNG', money(r.tong) + ' đ', { b: 1, s: 24, gap: 44 });
+    if (no > 0) { row('Công nợ cũ', money(no) + ' đ', { b: 1, c: RED }); y += 14; line(y, '#14212b'); row('TỔNG PHẢI TRẢ', money(r.tong + no) + ' đ', { b: 1, s: 28, c: RED, gap: 46 }); }
+    if (r.ghiChu) { y += 40; T(fit('Ghi chú: ' + r.ghiChu, W - 2 * P, 19), P, y, { s: 19, c: '#55636e' }); }
+    if (qr) {
+      y += 30; line(y);
+      y += 44; T('Quét mã để chuyển khoản', W / 2, y, { s: 22, b: 1, a: 'center' });
+      const qw = 380, qh = Math.round(qr.height * qw / qr.width);
+      y += 16; if (draw) ctx.drawImage(qr, (W - qw) / 2, y, qw, qh); y += qh;
+    }
+    y += 40; T('Đơn hàng sẽ được duyệt và xuất kho sau khi nhận được thanh toán thành công.', W / 2, y, { s: 17, c: RED, a: 'center' });
+    return y + P;
+  }
+  const tmp = document.createElement('canvas').getContext('2d');
+  const H = Math.ceil(paint(tmp, false)), SC = 2;
+  const cv = document.createElement('canvas'); cv.width = W * SC; cv.height = H * SC;
+  const ctx = cv.getContext('2d'); ctx.scale(SC, SC); paint(ctx, true);
+  return cv;
+}
+
+async function sharePhieu(ph, ten) {
+  const cv = ph.cv, file = ph.file;
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], text: `Đơn đặt hàng của ${ten}` }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  // Máy không hỗ trợ chia sẻ ảnh: hiện ảnh để khách nhấn giữ lưu lại, rồi mở Zalo
+  const box = $('#phieuBox');
+  if (box) box.innerHTML = `<p class="hint">Nhấn giữ vào ảnh › Lưu ảnh, rồi gửi ảnh qua Zalo cho cửa hàng.</p><img src="${cv.toDataURL('image/png')}" style="width:100%;border:1px solid var(--line);border-radius:10px">`
+    + (M.zalo ? `<a class="btn ghost full zl" href="https://zalo.me/${esc(M.zalo)}" target="_blank" rel="noopener">💬 Mở Zalo cửa hàng</a>` : '');
+}
+
+const XE_NOTE ='Phí xe tạm tính – cửa hàng trả trước cho nhà xe và sẽ cập nhật theo phí thực tế nhà xe thu.';
 let EDIT = null; // đơn đang sửa {id, ma, ngay, ghiChu, items}
 // Máy khách nhớ các đơn đã gửi (id + mã sửa) để sửa / hủy khi cửa hàng chưa chốt
 const DKEY = 'don_' + (TOKEN || 'chung');
@@ -271,10 +344,26 @@ $('#send').addEventListener('click', async () => {
       <tr class="tot pay-all"><td>TỔNG PHẢI TRẢ</td><td>${money(r.tong + no)} đ</td></tr>` : ''}</table>
       ${r.phiXe ? `<p class="hint" style="margin:6px 0 0">${XE_NOTE}</p>` : ''}
       <p class="pay">Đơn hàng sẽ được duyệt và xuất kho sau khi nhận được thanh toán thành công.</p>
-      <button class="btn ghost full" style="margin-top:16px" id="editAgain">✏️ Sửa đơn này</button>
+      ${QR[r.hoKD] ? `<div class="qrbox"><div class="qr-t">Quét mã để chuyển khoản <b>${money(no > 0 ? r.tong + no : r.tong)} đ</b></div>
+        <img id="qrImg" alt="Mã QR chuyển khoản"><div class="hint">Nội dung chuyển khoản: <b>${esc(r.tenKhach)} ${ddmm(r.ngay)}</b></div>
+        <div class="hint">Nhấn giữ vào mã QR › Lưu ảnh để quét bằng app ngân hàng.</div></div>` : ''}
+      <button class="btn full" style="margin-top:16px" id="sharePhieu">📤 Gửi ảnh đơn qua Zalo cho cửa hàng</button>
+      <div id="phieuBox"></div>
+      <button class="btn ghost full" style="margin-top:10px" id="editAgain">✏️ Sửa đơn này</button>
       <p class="hint" style="margin:6px 0 0">Bạn có thể sửa hoặc hủy đơn <b>trong ngày đặt</b> (đến 23:59 hôm nay), khi cửa hàng chưa chốt đơn.</p>
       <button class="btn ghost full" style="margin-top:10px" onclick="location.reload()">Đặt đơn khác</button></div>`;
     $('#editAgain').onclick = () => startEdit(mine);
+    const pm = {}; M.products.forEach(p => pm[p.id] = p);
+    const lines = (r.items || []).map(it => { const p = pm[it.spId] || {}; return [`${p.ten || '?'}: ${fq(it.soLuong)} ${p.donVi || ''}`, money(it.soLuong * (p.gia || 0))]; });
+    const qrP = loadQR(r.hoKD);
+    qrP.then(qr => { const im = $('#qrImg'); if (im && qr) im.src = qr.toDataURL('image/jpeg', 0.9); });
+    // Vẽ sẵn ảnh đơn ngay khi hiện form (iPhone chỉ cho chia sẻ khi bấm nút là chia sẻ liền)
+    let phieu = null;
+    qrP.then(qr => { const cv = drawPhieu(r, lines, no, qr); cv.toBlob(b => { phieu = { cv, file: new File([b], 'DonHang_3Ngon.png', { type: 'image/png' }) }; }, 'image/png'); });
+    $('#sharePhieu').onclick = () => {
+      if (!phieu) return alert('Đang tạo ảnh đơn, vui lòng bấm lại sau 1 giây.');
+      sharePhieu(phieu, r.tenKhach).catch(e => alert(e.message));
+    };
     window.scrollTo(0, 0);
   } catch (err) { alert(err.message); }
   finally { $('#send').disabled = false; $('#busy').classList.remove('on'); }
