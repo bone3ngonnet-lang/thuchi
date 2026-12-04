@@ -855,7 +855,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.10';
+const APP_VERSION = '2.11';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -915,7 +915,24 @@ function loadQR(ho) {
   return qrCache[ho];
 }
 
-function drawInvoice(o, qr) {
+// Công nợ in kèm hóa đơn: các khoản còn nợ KHÁC đơn này, ngày ≤ ngày đơn (cũ nhất trước)
+async function invoiceDebt(o) {
+  const res = { ds: [], daTra: 0 };
+  if (!o.khachId) return res;
+  try {
+    const d = await api('congNoKhach', { khachId: o.khachId });
+    const day = String(o.ngay || '');
+    d.noCu.forEach(n => { if (num(n.conNo) > 0 && (!n.ngay || String(n.ngay) <= day)) res.ds.push({ ngay: n.ngay || '', soTien: num(n.conNo) }); });
+    d.orders.forEach(x => { if (x.id !== o.id && num(x.conNo) > 0 && String(x.ngay) <= day) res.ds.push({ ngay: x.ngay, soTien: num(x.conNo) }); });
+    res.ds.sort((a, b) => (a.ngay < b.ngay ? -1 : a.ngay > b.ngay ? 1 : 0));
+    const me = d.orders.find(x => x.id === o.id);
+    if (me && o.tinhNo) res.daTra = Math.max(0, num(me.tongTien) - num(me.conNo));
+  } catch (e) { toast('Không tải được công nợ: ' + e.message, true); }
+  return res;
+}
+
+function drawInvoice(o, qr, debt) {
+  debt = debt || { ds: [], daTra: 0 };
   const c = custById(o.khachId) || { ten: o.tenKhach };
   const st = settings(), pm = prodMap();
   const rows = o.items.filter(it => num(it.soLuong) > 0).map(it => {
@@ -928,6 +945,8 @@ function drawInvoice(o, qr) {
   if (num(o.phiShip) > 0) rows.push({ name: 'Phí ship', sl: '', dv: '', gia: '', tt: num(o.phiShip) });
   if (num(o.phiXe) > 0) rows.push({ name: 'Phí xe (trả hộ nhà xe)', sl: '', dv: '', gia: '', tt: num(o.phiXe) });
   const total = rows.reduce((s, r) => s + r.tt, 0);
+  const coNo = debt.ds.length > 0 || debt.daTra > 0;
+  const phaiTra = Math.max(0, total - debt.daTra + debt.ds.reduce((s, d) => s + d.soTien, 0));
   const now = new Date();
   const dateStr = `${dmy(o.ngay)} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
@@ -987,6 +1006,19 @@ function drawInvoice(o, qr) {
     if (totalKg > 0) { T(fq0(totalKg), X.sl, y, { s: 22, b: 1, a: 'right' }); T('kg', X.dv, y, { s: 22, b: 1 }); }
     T('Tổng', X.gia, y, { s: 22, b: 1, a: 'right' });
     T(money(total), X.tt - 6, y, { s: 24, b: 1, a: 'right', c: '#b3261e' });
+    // Công nợ: đã trả đơn này, các đơn nợ cũ, tổng phải trả
+    if (coNo) {
+      if (debt.daTra > 0) { y += 32; T('Đã thanh toán đơn này', X.gia, y, { s: 20, a: 'right' }); T('-' + money(debt.daTra), X.tt - 6, y, { s: 20, a: 'right' }); }
+      debt.ds.forEach(d => {
+        y += 32;
+        T(d.ngay ? 'Nợ đơn ngày: ' + dmy(d.ngay) : 'Nợ cũ (chưa có ngày)', X.gia, y, { s: 20, a: 'right' });
+        T(money(d.soTien), X.tt - 6, y, { s: 20, a: 'right' });
+      });
+      y += 14;
+      if (draw) { ctx.strokeStyle = '#1b2733'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X.dv, y); ctx.lineTo(W - P, y); ctx.stroke(); }
+      y += 32; T('Tổng phải trả', X.gia, y, { s: 24, b: 1, a: 'right' });
+      T(money(phaiTra), X.tt - 6, y, { s: 26, b: 1, a: 'right', c: '#b3261e' });
+    }
 
     // Người mua
     y += 30;
@@ -1008,7 +1040,7 @@ function drawInvoice(o, qr) {
     if (qr) {
       y += 30;
       if (draw) { ctx.strokeStyle = '#9db8cf'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - P, y); ctx.stroke(); }
-      y += 40; T('Quét mã để chuyển khoản: ' + money(total) + ' đ', W / 2, y, { s: 22, b: 1, c: BLUE, a: 'center' });
+      y += 40; T('Quét mã để chuyển khoản: ' + money(coNo ? phaiTra : total) + ' đ', W / 2, y, { s: 22, b: 1, c: BLUE, a: 'center' });
       const qw = 360, qh = Math.round(qr.height * qw / qr.width);
       y += 16; if (draw) ctx.drawImage(qr, (W - qw) / 2, y, qw, qh); y += qh;
     }
@@ -1028,10 +1060,10 @@ function drawInvoice(o, qr) {
 let invCanvas = null, invName = '';
 async function showInvoice(id) {
   const o = S.day.orders.find(x => x.id === id); if (!o) return;
-  const qr = await loadQR(o.hoKD);
+  const [qr, debt] = await Promise.all([loadQR(o.hoKD), invoiceDebt(o)]);
   // In hóa đơn đơn online -> tự chốt (khách hết tự sửa)
   if (o.nguon === 'web' && !o.chot) run(async () => { o.chot = await api('chotDon', { id: o.id }); if (S.tab === 'don') renderDon(); });
-  invCanvas = drawInvoice(o, qr);
+  invCanvas = drawInvoice(o, qr, debt);
   invName = `HoaDon_${norm(o.tenKhach).replace(/[^a-z0-9]+/g, '_')}_${o.ngay}.png`;
   openSheet(`<div class="sheet-head"><h3>Hóa đơn · ${esc(o.tenKhach)}</h3><button class="x" data-act="closeSheet">✕</button></div>
     <div class="sheet-body"><img class="inv-img" src="${invCanvas.toDataURL('image/png')}" alt="Hóa đơn"><p class="hint">Mẹo: nhấn giữ vào ảnh để lưu vào Ảnh / sao chép.</p></div>
