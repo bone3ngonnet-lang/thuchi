@@ -449,7 +449,7 @@ function unitKg(p) {
 }
 const prodMap = () => { const m = {}; prods().forEach(p => m[p.id] = p); return m; };
 // Thùng xốp (khách gửi chành / nhà xe) – giống Code.gs
-const BANG_TX = [[12, 35000], [22, 50000], [35, 60000], [50, 75000]];
+const BANG_TX = [[12, 35000], [22, 50000], [38, 60000], [50, 75000]];
 function thungXopTheoKg(kg) {
   const n = Math.max(1, Math.ceil(r3(kg) / 50)), per = kg / n;
   const t = BANG_TX.find(x => per <= x[0]) || BANG_TX[BANG_TX.length - 1];
@@ -855,7 +855,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.7';
+const APP_VERSION = '2.8';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1599,7 +1599,7 @@ function openCustomerForm(id, preset) {
       <label class="lbl">Thùng xốp khi lên đơn</label><select class="inp" id="cKtx">
         ${[['', 'Tự động theo trọng lượng đơn'], ['khong', 'Không tính thùng xốp']].concat(BANG_TX.map(b => [String(b[1]), `Luôn 1 thùng ${money(b[1])} (bất kể kg)`]))
           .map(([v, l]) => `<option value="${v}" ${String(c.kieuThungXop || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <p class="hint">Tự động: ≤12kg 35.000 · ≤22kg 50.000 · ≤35kg 60.000 · ≤50kg 75.000 · trên 50kg chia đều nhiều thùng.</p>
+      <p class="hint">Tự động: ≤12kg 35.000 · ≤22kg 50.000 · ≤38kg 60.000 · ≤50kg 75.000 · trên 50kg chia đều nhiều thùng.</p>
     </div>
     <details class="card" style="margin-top:12px;padding:10px 12px" ${Object.keys(gr).length ? 'open' : ''}><summary style="font-weight:700">💲 Bảng giá riêng ${Object.keys(gr).length ? `(${Object.keys(gr).length} SP)` : '(trống = giá chung)'}</summary>
       <p class="hint">Chỉ điền SP nào khách được giá khác. Để trống = dùng giá chung. Tự áp khi tạo đơn và trên link đặt hàng riêng.</p>
