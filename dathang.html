@@ -48,7 +48,7 @@ main{max-width:560px;margin:0 auto;padding:12px 12px calc(110px + var(--sab))}
 .btn.full{width:100%}
 .hint{font-size:13px;color:var(--muted)}
 .err{background:#fde8e6;color:var(--red);border-radius:12px;padding:12px;margin-bottom:12px}
-.ok{text-align:center;padding:0px 10px}
+.ok{text-align:center;padding:0px 5px}
 .ok .big{font-size:52px}
 .ok h2{margin:8px 0}
 .billbox{border:1.5px solid #cfd8de;border-radius:12px;padding:4px 12px 10px;margin-top:10px;text-align:left}
@@ -116,6 +116,13 @@ function loadQR(ho) {
   return qrCache[ho];
 }
 
+// Các dòng nợ cũ chi tiết [nhãn, số tiền]; server cũ chưa có chi tiết thì gộp 1 dòng "Công nợ cũ"
+function noRows(r, no) {
+  if (!(no > 0)) return [];
+  if (!(r.noChiTiet && r.noChiTiet.length)) return [['Công nợ cũ', no]];
+  return r.noChiTiet.map(d => [d.ngay ? 'Nợ đơn ngày: ' + String(d.ngay).split('-').reverse().join('/') : 'Nợ cũ (chưa có ngày)', d.soTien]);
+}
+
 // Ảnh "Đặt hàng thành công" để khách gửi qua Zalo cho cửa hàng
 function drawPhieu(r, lines, no, qr) {
   const W = 720, P = 32, F = '-apple-system,"Helvetica Neue",Arial,sans-serif', GREEN = '#0b7a43', RED = '#d93025';
@@ -138,7 +145,7 @@ function drawPhieu(r, lines, no, qr) {
     if (r.phiShip) row('Phí ship', money(r.phiShip));
     if (r.phiXe) row('Phí xe (tạm tính)', money(r.phiXe));
     row(no > 0 ? 'Tổng tiền đơn' : 'TỔNG CỘNG', money(r.tong) + ' đ', { b: 1, s: 24, gap: 44 });
-    if (no > 0) { row('Công nợ cũ', money(no) + ' đ', { b: 1, c: RED }); y += 14; line(y, '#14212b'); row('TỔNG PHẢI TRẢ', money(r.tong + no) + ' đ', { b: 1, s: 28, c: RED, gap: 46 }); }
+    if (no > 0) { noRows(r, no).forEach(d => row(d[0], money(d[1]) + ' đ', { b: 1, c: RED })); y += 14; line(y, '#14212b'); row('TỔNG PHẢI TRẢ', money(r.tong + no) + ' đ', { b: 1, s: 28, c: RED, gap: 46 }); }
     if (r.ghiChu) { y += 40; T(fit('Ghi chú: ' + r.ghiChu, W - 2 * P, 19), P, y, { s: 19, c: '#55636e' }); }
     if (qr) {
       y += 30; line(y);
@@ -343,11 +350,11 @@ $('#send').addEventListener('click', async () => {
       ${r.phiShip ? `<tr><td>Phí ship</td><td>${money(r.phiShip)}</td></tr>` : ''}
       ${r.phiXe ? `<tr><td>Phí xe (tạm tính)</td><td>${money(r.phiXe)}</td></tr>` : ''}
       <tr class="tot"><td>${no > 0 ? 'Tổng tiền đơn' : 'Tổng cộng'}</td><td>${money(r.tong)} đ</td></tr>
-      ${no > 0 ? `<tr class="no"><td>Công nợ cũ</td><td>${money(no)} đ</td></tr>
+      ${no > 0 ? `${noRows(r, no).map(d => `<tr class="no"><td>${d[0]}</td><td>${money(d[1])} đ</td></tr>`).join('')}
       <tr class="tot pay-all"><td>TỔNG PHẢI TRẢ</td><td>${money(r.tong + no)} đ</td></tr>` : ''}</table>
       ${r.phiXe ? `<p class="hint" style="margin:6px 0 0">${XE_NOTE}</p>` : ''}
       <p class="pay">Đơn hàng sẽ được duyệt và xuất kho sau khi nhận được thanh toán thành công.</p></div>
-      ${QR[r.hoKD] ? `<div class="qrbox"><div class="qr-t">Quét mã để chuyển khoản <b>${money(no > 0 ? r.tong + no : r.tong)} đ</b></div>
+      ${QR[r.hoKD] ? `<div class="qrbox"><div class="qr-t">Quét mã để chuyển khoản</div>
         <img id="qrImg" alt="Mã QR chuyển khoản"><div class="hint">Nội dung chuyển khoản: <b>${esc(r.tenKhach)} ${ddmm(r.ngay)}</b></div>
         <div class="hint">Nhấn giữ vào mã QR › Lưu ảnh để quét bằng app ngân hàng.</div></div>` : ''}
       <div id="phieuBox"></div>
