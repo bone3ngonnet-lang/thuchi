@@ -464,7 +464,7 @@ const S = {
   nhapDraft: {}, nhapDirty: false,
   chiDraft: null, thueShipDraft: 0, chiDirty: false,
   route: null, routeDirty: false,
-  rep: { mode: 'tuan', anchor: todayStr(), data: null, key: '' },
+  rep: { mode: 'tuan', anchor: todayStr(), data: null, key: '', ho: 'LN' },
   dm: 'sp', custFilter: '', custNo: false, fixedDraft: null,
   form: null, custQuery: '', saveFn: null,
   chiMuc: 'xuong', cn: { key: '', rows: [] }, cnForm: null, chiQ: '', chiRes: [],
@@ -989,7 +989,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.16';
+const APP_VERSION = '2.18';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1598,6 +1598,61 @@ async function renderBaoCao() {
   main().innerHTML = h + reportHtml(S.rep.data) + '</div>';
 }
 
+// Chi tiết theo từng hộ: bảng so sánh 3 hộ + bảng sản phẩm của hộ đang chọn
+function reportHoHtml(d, incTX, isMonth) {
+  const th = d.theoHo;
+  if (!th) return `<div class="alert yellow">Chưa có chi tiết theo hộ – cập nhật Code.gs (Triển khai phiên bản mới) để xem.</div>`;
+  const hos = HO_KD.concat(th[''] && th[''].soDon ? [''] : []);
+  const g = h => th[h] || { soDon: 0, doanhThu: 0, von: 0, thungXop: 0, khachTraShip: 0, phiXe: 0, tongTienDon: 0, products: {} };
+  const thu = x => x.doanhThu - x.von + (incTX ? x.thungXop : 0);
+  const tongThuAll = hos.reduce((s, h) => s + thu(g(h)), 0);
+  // Chi chung (chi ngày + bù ship + CP cố định nếu xem tháng) chia cho từng hộ theo tỷ lệ tổng thu
+  const chiChung = Object.values(d.chi).reduce((s, v) => s + num(v), 0) + (d.thueShip - d.khachTraShip) + (isMonth ? num(d.fixedTotal) : 0);
+  const chiOf = x => tongThuAll > 0 ? chiChung * thu(x) / tongThuAll : 0;
+  const lnOf = x => thu(x) - chiOf(x);
+  const name = h => h || 'Chưa chọn';
+  const rows = [
+    ['Số đơn', x => x.soDon, 0],
+    ['Doanh thu bán hàng', x => x.doanhThu],
+    ['Tiền nhập (giá vốn)', x => x.von],
+    ['Lợi nhuận gộp', x => x.doanhThu - x.von, 1],
+    ['Thùng xốp khách trả', x => x.thungXop],
+    [`Tổng thu${incTX ? '' : ' (không gồm thùng xốp)'}`, thu, 1],
+    ['Tỷ lệ tổng thu', x => tongThuAll ? Math.round(thu(x) / tongThuAll * 100) + '%' : '—', 0],
+    [`Chi chung phân bổ`, x => tongThuAll > 0 ? (-chiOf(x) || 0) : '—'],
+    ['LỢI NHUẬN', x => tongThuAll > 0 ? lnOf(x) : '—', 2],
+    ['Khách trả ship', x => x.khachTraShip],
+    ['Phí xe trả hộ', x => x.phiXe],
+    ['Tổng tiền hóa đơn', x => x.tongTienDon, 1]
+  ];
+  const tot = { soDon: 0, doanhThu: 0, von: 0, thungXop: 0, khachTraShip: 0, phiXe: 0, tongTienDon: 0 };
+  hos.forEach(h => Object.keys(tot).forEach(k => tot[k] += num(g(h)[k])));
+  const fmt = (v, isNum) => typeof v === 'string' ? v : (isNum === 0 ? fq0(v) : money(v));
+  let h = `<div class="card"><div class="card-h">Chi tiết theo hộ kinh doanh · ${isMonth ? 'tháng' : 'tuần'}</div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th>${hos.map(x => `<th>${esc(name(x))}</th>`).join('')}<th>Tổng</th></tr></thead><tbody>
+    ${rows.map(([l, f, b]) => {
+      const cell = v => { const s = fmt(v, b); if (b === 2) return `<b class="${typeof v === 'number' && v < 0 ? 'owe' : 'paid'}" style="font-size:12px">${s}</b>`; return b === 1 ? `<b>${s}</b>` : s; };
+      return `<tr${b === 2 ? ' style="background:#f3faf6"' : ''}><td>${b ? `<b>${l}</b>` : l}</td>${hos.map(x => `<td>${cell(f(g(x)))}</td>`).join('')}<td>${b === 2 ? cell(f(tot)) : `<b>${fmt(f(tot), b)}</b>`}</td></tr>`;
+    }).join('')}
+    </tbody></table></div>
+    <p class="hint">Chi chung = chi trong ngày ${money(Object.values(d.chi).reduce((s, v) => s + num(v), 0))} + bù ship ${money(d.thueShip - d.khachTraShip)}${isMonth ? ` + chi phí cố định ${money(d.fixedTotal)}` : ''} = <b>${money(chiChung)} đ</b>, chia cho từng hộ theo tỷ lệ tổng thu. Lợi nhuận hộ = Tổng thu hộ − Chi chung phân bổ.${isMonth ? '' : ' (Xem tuần chưa trừ chi phí cố định, giống báo cáo chung.)'}</p>`;
+
+  // Bảng sản phẩm của 1 hộ
+  if (!hos.includes(S.rep.ho)) S.rep.ho = 'LN';
+  const x = g(S.rep.ho), pm = prodMap();
+  const list = activeProducts().map(p => x.products[p.id] || { spId: p.id, sl: 0, doanhThu: 0, von: 0 });
+  Object.values(x.products).forEach(p => { if (!list.find(y => y.spId === p.spId)) list.push(p); });
+  h += `<div class="seg" style="margin:14px 0 8px">${hos.map(k => `<button class="${S.rep.ho === k ? 'on' : ''}" data-act="repHo" data-k="${esc(k)}">Hộ ${esc(name(k))}</button>`).join('')}</div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Sản phẩm</th><th>SL bán</th><th>Giá bán TB</th><th>Thành tiền</th><th>Tiền nhập</th><th>Lợi nhuận</th></tr></thead><tbody>
+    ${list.map(a => `<tr class="${a.sl ? '' : 'zero'}"><td><b>${esc((pm[a.spId] || {}).ten || a.tenSp)}</b></td><td>${fq0(a.sl)}</td><td>${a.sl ? money(a.doanhThu / a.sl) : ''}</td><td>${money(a.doanhThu)}</td><td>${money(a.von)}</td><td>${money(a.doanhThu - a.von)}</td></tr>`).join('')}
+    ${x.thungXop ? `<tr><td><b>Thùng xốp</b></td><td></td><td></td><td>${money(x.thungXop)}</td><td></td><td>${incTX ? money(x.thungXop) : '—'}</td></tr>` : ''}
+    </tbody><tfoot><tr><td>TỔNG hộ ${esc(name(S.rep.ho))}</td><td></td><td></td><td>${money(x.doanhThu + x.thungXop)}</td><td>${money(x.von)}</td><td>${money(thu(x))}</td></tr>
+    ${tongThuAll > 0 ? `<tr><td>− Chi chung phân bổ (${Math.round(thu(x) / tongThuAll * 100)}%)</td><td></td><td></td><td></td><td></td><td>${money(-chiOf(x) || 0)}</td></tr>
+    <tr><td>LỢI NHUẬN hộ ${esc(name(S.rep.ho))}</td><td></td><td></td><td></td><td></td><td class="${lnOf(x) < 0 ? 'owe' : 'paid'}">${money(lnOf(x))}</td></tr>` : ''}</tfoot></table></div>
+    <p class="hint">Tính theo hộ đã chọn trên từng đơn.${hos.includes('') ? ' Cột "Chưa chọn" là đơn chưa chọn hộ – vào đơn đó › Sửa đơn để chọn.' : ''}</p></div>`;
+  return h;
+}
+
 function reportHtml(d) {
   const incTX = String(settings().tinhThungXopVaoThu) !== '0';
   const pm = prodMap(), agg = {};
@@ -1642,6 +1697,7 @@ function reportHtml(d) {
   });
   if (d.thungXopThu) h += `<tr><td><b>Thùng xốp</b></td><td></td><td></td><td></td><td>${money(d.thungXopThu)}</td><td>${incTX ? money(d.thungXopThu) : '—'}</td></tr>`;
   h += `</tbody><tfoot><tr><td>TỔNG</td><td></td><td></td><td></td><td>${money(doanhThu + d.thungXopThu)}</td><td>${money(tongThu)}</td></tr></tfoot></table></div></div>`;
+  h += reportHoHtml(d, incTX, isMonth);
 
   h += `<div class="card"><div class="card-h">Tổng ship ${isMonth ? 'tháng' : 'tuần'}</div><div class="ship3">
     <div><span>Phí ship</span><b>${money(d.thueShip)}</b></div><div><span>Chi (bù)</span><b>${money(buShip)}</b></div><div><span>Khách trả</span><b>${money(d.khachTraShip)}</b></div></div></div>`;
@@ -2418,6 +2474,7 @@ const ACT = {
     closeMapPicker(); setCNLocation(p.lat, p.lng, addr);
   }),
   repMode: el => { S.rep.mode = el.dataset.m; renderBaoCao(); },
+  repHo: el => { S.rep.ho = el.dataset.k; const y = main().scrollTop; renderBaoCao().then(() => { main().scrollTop = y; }); },
   repPrev: () => shiftRep(-1),
   repNext: () => shiftRep(1),
   dm: el => { S.dm = el.dataset.k; S.custNo = false; S.fixedDraft = null; renderDanhMuc(); },
