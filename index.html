@@ -335,6 +335,16 @@ table.tbl{border-collapse:collapse;width:100%;font-size:10px}
 .tile b{font-size:12px;font-weight:700}
 .tile small{font-size:10px;color:var(--muted);margin-top:-5px;min-height:13px}
 .tile small.owe{color:var(--red);font-weight:700}
+/* Tìm khoản chi */
+.srch{position:relative;margin-bottom:10px}
+.srch input{width:100%;height:42px;border:1px solid #d3dbe1;border-radius:12px;padding:0 40px 0 36px;background:#fff;-webkit-appearance:none}
+.srch input:focus{outline:2px solid #9fd8b8;border-color:var(--pri)}
+.srch svg{position:absolute;left:11px;top:12px;width:18px;height:18px;fill:none;stroke:#8a97a2;stroke-width:2;stroke-linecap:round}
+.srch button{position:absolute;right:5px;top:5px;width:32px;height:32px;border:0;border-radius:10px;background:var(--bg);color:var(--muted);font-weight:700}
+.src-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.src-sum div{background:var(--bg);border-radius:12px;padding:7px 4px;line-height:1.3}
+.src-sum b{display:block;font-size:13px}
+.src-sum small{font-size:10px;color:var(--muted)}
 /* Kế hoạch Tết */
 .tet-big{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
 .tet-big div{background:var(--bg);border-radius:12px;padding:8px 4px}
@@ -457,7 +467,7 @@ const S = {
   rep: { mode: 'tuan', anchor: todayStr(), data: null, key: '' },
   dm: 'sp', custFilter: '', custNo: false, fixedDraft: null,
   form: null, custQuery: '', saveFn: null,
-  chiMuc: 'xuong', cn: { key: '', rows: [] }, cnForm: null,
+  chiMuc: 'xuong', cn: { key: '', rows: [] }, cnForm: null, chiQ: '', chiRes: [],
   tet: { key: '', data: null }, tf: null, tetMua: null
 };
 
@@ -579,6 +589,7 @@ function go(tab, dm, no) {
   if (tab === 'danhmuc' && !dm && S.custNo) { S.custNo = false; if (S.tab === 'danhmuc') renderDanhMuc(); }
   if (tab === S.tab) { main().scrollTop = 0; return; }
   if (!confirmLeave()) return;
+  if (S.tab === 'chi') S.chiQ = ''; // rời tab Chi thì bỏ ô tìm kiếm
   S.tab = tab;
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   main().scrollTop = 0;
@@ -978,7 +989,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.15';
+const APP_VERSION = '2.16';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1286,11 +1297,65 @@ const khachTraNgay = () => S.day.orders.reduce((s, o) => s + num(o.phiShip), 0);
 function renderChi() {
   const mucs = mucCN();
   if (S.chiMuc !== 'xuong' && !mucs.includes(S.chiMuc)) S.chiMuc = 'xuong';
+  if (S.chiQ.trim()) {
+    $('#title').textContent = 'Tìm khoản chi';
+    main().innerHTML = chiSearchBar() + '<div id="chiBody"></div>';
+    return chiSearch();
+  }
   $('#title').textContent = S.chiMuc === 'xuong' ? 'Chi trong ngày' : 'Chi · ' + S.chiMuc;
   if (S.chiMuc === 'xuong') renderChiXuong(); else renderChiCN();
 }
+
+/* ---- Tìm khoản chi cũ (mọi ngày, mọi mục) ---- */
+function chiSearchBar() {
+  return `<div class="srch" id="chiSrch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input type="search" id="chiSearch" placeholder="Tìm khoản chi cũ: quạt điện, xăng, sửa xe…" value="${esc(S.chiQ)}" autocomplete="off" enterkeyhint="search">
+    ${S.chiQ ? '<button data-act="chiSearchClear" aria-label="Xóa tìm kiếm">✕</button>' : ''}</div>`;
+}
+let chiSearchT;
+// Gõ vào ô tìm: chỉ thay phần bên dưới ô tìm (giữ bàn phím, không vẽ lại cả trang)
+function onChiSearchInput(v) {
+  S.chiQ = v;
+  const bar = $('#chiSrch'); if (!bar) return;
+  let btn = bar.querySelector('button');
+  if (v && !btn) bar.insertAdjacentHTML('beforeend', '<button data-act="chiSearchClear" aria-label="Xóa tìm kiếm">✕</button>');
+  if (!v && btn) btn.remove();
+  clearTimeout(chiSearchT);
+  if (!v.trim()) { chiSearchT = setTimeout(() => { if (!S.chiQ.trim()) renderChi(); }, 300); return; }
+  if (!$('#chiBody')) { while (bar.nextSibling) bar.nextSibling.remove(); bar.insertAdjacentHTML('afterend', '<div id="chiBody"></div>'); $('#title').textContent = 'Tìm khoản chi'; }
+  $('#chiBody').innerHTML = '<div class="skel" style="height:80px"></div>';
+  chiSearchT = setTimeout(chiSearch, 450);
+}
+async function chiSearch() {
+  const q = S.chiQ.trim(), body = $('#chiBody'); if (!body) return;
+  if (norm(q).length < 2) { body.innerHTML = '<p class="hint">Gõ ít nhất 2 chữ.</p>'; return; }
+  let res;
+  try { res = await api('searchChi', { q }); } catch (e) { body.innerHTML = `<div class="alert red">${esc(e.message)}</div>`; return; }
+  if (S.chiQ.trim() !== q || !$('#chiBody')) return; // đã gõ chữ khác
+  const rows = S.chiRes = res.rows;
+  if (!rows.length) { $('#chiBody').innerHTML = `<div class="empty">Không tìm thấy khoản chi nào có “${esc(q)}”.<br><small>Tìm không phân biệt dấu, trong mọi ngày và mọi mục (Xưởng, Nhà, Xe…).</small></div>`; return; }
+  const unit = r => r.nguon === 'xuong' ? num(r.gia) : num(r.soTien); // giá 1 cái
+  const prices = rows.map(unit).filter(v => v > 0);
+  const last = rows[0];
+  let h = `<div class="card"><div class="card-h">“${esc(q)}” · ${res.total} lần${res.total > rows.length ? ` <small class="muted">(hiện ${rows.length} mới nhất)</small>` : ''}</div>
+    <div class="src-sum"><div><b>${money(unit(last))}</b><small>gần nhất · ${esc(dmy(last.ngay))}</small></div>
+      <div><b>${money(Math.min(...prices))}</b><small>thấp nhất</small></div><div><b>${money(Math.max(...prices))}</b><small>cao nhất</small></div></div></div>`;
+  let cur = '';
+  rows.forEach((r, i) => {
+    const y = String(r.ngay).slice(0, 7);
+    if (y !== cur) { cur = y; h += `<div class="cn-day"><span>Tháng ${Number(y.slice(5))}/${y.slice(0, 4)}</span></div>`; }
+    const isX = r.nguon === 'xuong';
+    const sub = [isX ? '🏭 Xưởng' : `${mucIcon(r.muc)} ${r.muc}`, dayLabel(r.ngay) + (r.gio ? ' ' + r.gio : ''), !isX && r.diaDiem && '📍 ' + r.diaDiem].filter(Boolean).map(esc).join(' · ');
+    const sl = isX ? (r.soLuong || 1) : 1;
+    h += `<div class="li" data-act="chiSearchOpen" data-i="${i}"><div class="mid"><b>${esc(r.ten)}</b><small class="tags">${sub}</small></div>
+      <div class="rt">${money(unit(r))}<small>${isX && sl !== 1 ? `SL ${fq0(sl)} · tổng ${money(r.soTien)}` : (r.anh ? '🧾 có ảnh' : (isX ? 'đơn giá' : ''))}</small></div></div>`;
+  });
+  h += `<p class="hint">Chạm vào 1 dòng: chi Xưởng mở ngày đó, chi cá nhân mở khoản chi (xem ảnh hóa đơn).</p>`;
+  $('#chiBody').innerHTML = h;
+}
+
 function chiSegHtml() {
-  return `<div class="seg muc"><button class="${S.chiMuc === 'xuong' ? 'on' : ''}" data-act="chiMuc" data-k="xuong">🏭 Xưởng</button>`
+  return chiSearchBar() + `<div class="seg muc"><button class="${S.chiMuc === 'xuong' ? 'on' : ''}" data-act="chiMuc" data-k="xuong">🏭 Xưởng</button>`
     + mucCN().map(m => `<button class="${S.chiMuc === m ? 'on' : ''}" data-act="chiMuc" data-k="${esc(m)}">${esc(mucIcon(m))} ${esc(m)}</button>`).join('')
     + `<button class="add" data-act="addMucCN" title="Thêm mục">＋</button></div>`;
 }
@@ -2181,6 +2246,13 @@ function closeSheet() {
 
 /* =================== SỰ KIỆN =================== */
 const ACT = {
+  chiSearchClear: () => { S.chiQ = ''; clearTimeout(chiSearchT); renderChi(); },
+  chiSearchOpen: el => {
+    const r = S.chiRes[+el.dataset.i]; if (!r) return;
+    if (r.nguon === 'xuong') { S.chiQ = ''; S.chiMuc = 'xuong'; if (r.ngay === S.date) renderChi(); else goDate(r.ngay); return; }
+    const e = clone(r); delete e.nguon; delete e.ten;
+    openCNForm(e);
+  },
   goTo: el => { if (el.dataset.tab === 'tet') S.tetMua = null; go(el.dataset.tab, el.dataset.dm, el.dataset.no === '1'); },
   tetCfg: () => openTetCfg(),
   tetCfgSave: () => run(saveTetCfg),
@@ -2409,6 +2481,7 @@ document.addEventListener('input', e => {
     if (ds.f === 'hangMuc') r.hangMuc = t.value; else if (ds.f === 'chiPhi') r.chiPhi = parseMoney(t.value); else r.soLuong = t.value.trim() === '' ? '' : num(t.value);
     updateFxTotal(); return;
   }
+  if (t.id === 'chiSearch') { onChiSearchInput(t.value); return; }
   if (t.id === 'tetCustSearch' && S.tf) { S.tf.q = t.value; $('#tetCustList').innerHTML = tetCustList(); return; }
   if (ds.tq !== undefined && S.tf) { S.tf.items[ds.tq] = num(t.value); const r = t.closest('.tq'); if (r) r.classList.toggle('has', num(t.value) > 0); tetChiaRefresh(); return; }
   if (ds.tc !== undefined && S.tf) { const [i, sp] = ds.tc.split('|'); S.tf.chia[+i][sp] = num(t.value); t.classList.toggle('has', num(t.value) > 0); tetChiaSums(); return; }
