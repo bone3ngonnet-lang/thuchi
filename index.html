@@ -474,7 +474,8 @@ const S = {
 /* =================== GIAO TIẾP API =================== */
 let busyN = 0;
 function setBusy(d) { busyN = Math.max(0, busyN + d); $('#busy').classList.toggle('on', busyN > 0); }
-async function api(action, data = {}) {
+async function api(action, data = {}) { return (await apiRaw(action, data)).data; }
+async function apiRaw(action, data = {}) {
   setBusy(1);
   try {
     let res;
@@ -485,8 +486,27 @@ async function api(action, data = {}) {
     let j;
     try { j = JSON.parse(txt); } catch (e) { throw new Error('Phản hồi không hợp lệ. Kiểm tra link Web App và quyền truy cập "Bất kỳ ai".'); }
     if (!j.ok) throw new Error(j.error || 'Lỗi không rõ');
-    return j.data;
+    return j;
   } finally { setBusy(-1); }
+}
+/*
+ * Lưu + nhận kèm dữ liệu mới trong CÙNG 1 lần gọi (Code.gs v2.19).
+ * opt.day: kèm dữ liệu ngày đang xem; opt.master: kèm SP/khách/cài đặt.
+ * Code.gs cũ không gửi kèm -> tự tải lại như trước (vẫn chạy đúng, chỉ chậm hơn).
+ */
+async function apiSave(action, data = {}, opt = {}) {
+  const ngay = S.date, wantDay = !!opt.day && !!S.day;
+  const req = Object.assign({}, data);
+  if (wantDay) req.kemNgay = ngay;
+  if (opt.master) req.kemMaster = todayStr();
+  const j = await apiRaw(action, req);
+  if (opt.before) opt.before(j.data);
+  const tasks = [];
+  if (opt.master) { if (j.master) setMaster(j.master); else tasks.push(loadMaster()); }
+  if (wantDay && S.date === ngay) { if (j.day) applyDay(j.day); else tasks.push(refreshDay()); }
+  // Đã lưu xong rồi: lỗi khi tải lại chỉ báo, không coi là lưu thất bại (tránh lưu trùng)
+  await Promise.all(tasks.map(t => t.catch(e => toast('Đã lưu, nhưng chưa tải lại được: ' + e.message, true))));
+  return j.data;
 }
 async function run(fn) { try { return await fn(); } catch (e) { toast(e.message, true); } }
 
@@ -550,9 +570,12 @@ const mucCN = () => { const v = (S.master && S.master.settings.mucChiCaNhan) || 
 const mucIcon = m => { const n = norm(m); return /\bnha\b/.test(n) ? '🏠' : /\bxe\b|o to|oto/.test(n) ? '🚗' : '📁'; };
 const hangMucChi = () => { const v = settings().hangMucChi; return (Array.isArray(v) ? v : String(v || '').split('\n')).map(s => String(s).trim()).filter(s => s && norm(s) !== 'bu ship'); };
 
-async function loadMaster() {
-  S.master = await api('getAll', { ngay: todayStr() });
+function setMaster(m) {
+  S.master = m;
   LS.set('master', JSON.stringify(S.master));
+}
+async function loadMaster() {
+  setMaster(await api('getAll', { ngay: todayStr() }));
 }
 async function loadDay(force) {
   if (!force && S.day && S.dayDate === S.date) return;
@@ -560,7 +583,48 @@ async function loadDay(force) {
   const d = await api('getDay', { ngay: want });
   if (want !== S.date) return; // người dùng đã đổi ngày khác
   S.day = d; S.dayDate = want;
+  mergePending();
   resetDrafts();
+}
+// Nhận dữ liệu ngày mới mà KHÔNG xóa phần đang nhập dở (ra mẻ, chi, lộ trình đã sửa tay)
+function applyDay(d) {
+  if (!d || d.ngay !== S.date) return;
+  S.day = d; S.dayDate = d.ngay;
+  mergePending();
+  if (!S.nhapDirty) S.nhapDraft = clone(d.nhap);
+  if (!S.chiDirty) S.chiDraft = null;
+  if (!S.routeDirty) S.route = null;
+}
+async function refreshDay() {
+  const want = S.date;
+  const d = await api('getDay', { ngay: want });
+  if (want === S.date) applyDay(d);
+}
+
+/* ---- Lưu nền: đơn hiện lên bảng ngay, lưu lên Google chạy phía sau ---- */
+S.pending = {};   // đơn đang lưu: key -> đơn tạm (hiện ⏳ trên bảng)
+S.failed = [];    // form đơn lưu lỗi, chờ mở lại
+// Bảng đơn = đơn từ máy chủ (S.day.base) + đơn đang lưu
+function mergePending() {
+  if (!S.day) return;
+  if (!S.day.base) S.day.base = S.day.orders;
+  let list = S.day.base.slice();
+  Object.keys(S.pending).forEach(k => {
+    const p = S.pending[k];
+    list = list.filter(o => o.id !== p.id); // bỏ bản cũ của đơn đang sửa
+    if (p.ngay === S.dayDate) list.push(p);
+  });
+  S.day.orders = list;
+}
+// Vẽ lại màn hình đang xem sau khi lưu nền xong (không giật con trỏ khi đang gõ)
+function softRender() {
+  if (!['don', 'home', 'lotrinh'].includes(S.tab)) return;
+  const a = document.activeElement;
+  if (a && a.matches('input,textarea,select') && main().contains(a)) {
+    a.addEventListener('blur', () => setTimeout(softRender, 0), { once: true });
+    return;
+  }
+  render();
 }
 function resetDrafts() {
   S.nhapDraft = clone(S.day ? S.day.nhap : {}); S.nhapDirty = false;
@@ -728,6 +792,7 @@ function renderDon() {
   const noHo = orders.filter(o => !HO_KD.includes(o.hoKD)).length;
   let h = `<div class="stats"><div class="stat"><b>${orders.length}</b><span>đơn trong ngày</span></div>
     <div class="stat"><b>${money(totalMoney)}</b><span>tổng tiền hóa đơn</span></div></div>
+    ${S.failed.map((ff, i) => `<div class="alert red"><b>⚠️ Đơn ${esc(ff.tenKhach || '')} (${esc(dmy(ff.ngay))}) CHƯA LƯU ĐƯỢC.</b> <button class="btn" style="height:30px;margin-top:6px" data-act="reopenFailed" data-i="${i}">Mở lại để lưu</button></div>`).join('')}
     ${noHo ? `<div class="alert yellow"><b>${noHo} đơn chưa chọn hộ.</b> Chạm vào tên khách → Sửa đơn → chọn LN / KD / TM.</div>` : ''}
     ${ps.some(p => T.tonDau('', p.id)) ? `<div class="alert yellow">Tồn kho chưa chia theo hộ. Bấm <b>📦 Kiểm kho</b> để nhập tồn đầu ngày cho từng hộ.</div>` : ''}
     <div id="thieuBox"></div>
@@ -819,15 +884,15 @@ async function saveKiemKho(btn) {
   });
   btn.disabled = true;
   try {
-    await api('kiemKho', { ngay: S.date, items });
-    await loadDay(true); closeSheet(); renderDon(); toast('Đã lưu kiểm kho');
-    run(loadMaster);
+    await apiSave('kiemKho', { ngay: S.date, items }, { day: true, master: true });
+    closeSheet(); renderDon(); toast('Đã lưu kiểm kho');
   } catch (e) { toast(e.message, true); btn.disabled = false; }
 }
 
 /* ---- Thu tiền / công nợ ---- */
 // Nhãn dưới cột Tiền: đã thu / còn nợ (đơn trước ngày bắt đầu công nợ thì không hiện)
 function payTag(o) {
+  if (o._pending) return '<small class="muted">⏳ đang lưu</small>';
   if (!o.tinhNo) return '';
   if (num(o.conNo) <= 0) return '<small class="paid">✓ đã thu</small>';
   return `<small class="owe">nợ ${money(o.conNo)}</small>`;
@@ -867,20 +932,16 @@ async function openNoSheet(khachId) {
     </div>`);
 }
 
-// Sau khi thu tiền: tải lại bảng ngày + công nợ khách
-async function afterPay() {
-  await loadMaster();
-  if (S.day) {
-    const keepNhap = S.nhapDirty ? clone(S.nhapDraft) : null;
-    await loadDay(true);
-    if (keepNhap) { S.nhapDraft = keepNhap; S.nhapDirty = true; showSaveBar('Lưu nhập kho', saveNhap); }
-  }
+// Thu tiền / công nợ: lưu + nhận kèm bảng ngày và công nợ khách trong 1 lần gọi
+const PAY = { day: true, master: true };
+function afterPay() {
   if (S.tab === 'don') renderDon();
 }
 
 /* ---- Menu đơn ---- */
 function orderMenu(id) {
   const o = S.day.orders.find(x => x.id === id); if (!o) return;
+  if (o._pending) return toast('Đơn đang được lưu, chờ vài giây…');
   const c = custById(o.khachId);
   const web = o.nguon === 'web';
   openSheet(`<div class="sheet-head"><h3>${esc(o.tenKhach)}</h3><button class="x" data-act="closeSheet">✕</button></div>
@@ -989,7 +1050,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.18';
+const APP_VERSION = '2.19';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1017,20 +1078,57 @@ async function saveOrder(btn, withInv) {
   if (!f.ngay) return toast('Chưa chọn ngày đơn', true);
   if (!HO_KD.includes(f.hoKD)) return toast('Chưa chọn hộ kinh doanh (LN / KD / TM)', true);
   const order = { id: f.id, ngay: f.ngay, hoKD: f.hoKD, khachId: f.khachId, tenKhach: f.tenKhach, phiShip: f.phiShip, phiXe: f.phiXe, slThungXop: f.slThungXop, giaThungXop: f.giaThungXop, ghiChu: f.ghiChu, items };
-  document.querySelectorAll('[data-act="saveOrder"]').forEach(b => b.disabled = true);
-  try {
-    const saved = await api('saveOrder', { order });
-    const keepNhap = S.nhapDirty ? clone(S.nhapDraft) : null;
-    await loadDay(true);
-    if (keepNhap) { S.nhapDraft = keepNhap; S.nhapDirty = true; showSaveBar('Lưu nhập kho', saveNhap); }
-    closeSheet(); render();
-    if (saved.ngay !== S.date) { toast('Đã chuyển đơn sang ngày ' + dmy(saved.ngay)); return; }
-    toast('Đã lưu đơn');
-    if (withInv) showInvoice(saved.id);
-  } catch (e) {
-    toast(e.message, true);
-    document.querySelectorAll('[data-act="saveOrder"]').forEach(b => b.disabled = false);
+  if (f.id && Object.values(S.pending).some(p => p.id === f.id)) return toast('Đơn này đang được lưu, chờ vài giây rồi sửa tiếp', true);
+
+  // Lưu & Hóa đơn: cần số liệu từ máy chủ để in -> chờ lưu xong (vẫn chỉ 1 lần gọi)
+  if (withInv) {
+    document.querySelectorAll('[data-act="saveOrder"]').forEach(b => b.disabled = true);
+    try {
+      const saved = await apiSave('saveOrder', { order }, { day: true });
+      closeSheet(); render();
+      if (saved.ngay !== S.date) { toast('Đã chuyển đơn sang ngày ' + dmy(saved.ngay)); return; }
+      toast('Đã lưu đơn');
+      showInvoice(saved.id);
+    } catch (e) {
+      toast(e.message, true);
+      document.querySelectorAll('[data-act="saveOrder"]').forEach(b => b.disabled = false);
+    }
+    return;
   }
+
+  // Lưu thường: đơn hiện lên bảng NGAY (⏳ đang lưu), phần lưu chạy phía sau
+  const key = f.id || ('tmp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+  const formCopy = clone(f);
+  S.pending[key] = tempOrder(order, key);
+  closeSheet(); mergePending(); render();
+  toast(order.ngay !== S.date ? 'Đang chuyển đơn sang ngày ' + dmy(order.ngay) + '…' : 'Đang lưu đơn…');
+  try {
+    const saved = await apiSave('saveOrder', { order }, { day: true, before: () => { delete S.pending[key]; } });
+    mergePending(); softRender();
+    toast(saved.ngay !== S.date ? 'Đã chuyển đơn sang ngày ' + dmy(saved.ngay) : 'Đã lưu đơn ' + (saved.tenKhach || ''));
+  } catch (e) {
+    delete S.pending[key];
+    mergePending(); softRender();
+    toast('CHƯA LƯU ĐƯỢC đơn ' + (order.tenKhach || '') + ': ' + e.message, true);
+    // Mở lại form để lưu lại (nếu đang mở form khác thì để chờ trên bảng đơn)
+    if (!$('#sheet').classList.contains('on')) { S.form = formCopy; S.custQuery = ''; renderOrderForm(); }
+    else { S.failed.push(formCopy); if (S.tab === 'don') renderDon(); }
+  }
+}
+
+// Đơn tạm để hiện ngay trên bảng trong lúc lưu (tính giống Code.gs saveOrder)
+function tempOrder(order, key) {
+  const base = S.day ? (S.day.base || S.day.orders) : [];
+  const old = order.id ? base.find(o => o.id === order.id) : null;
+  const pm = prodMap();
+  const items = order.items.map(it => ({ spId: it.spId, tenSp: (pm[it.spId] || {}).ten || '', soLuong: it.soLuong, giaBan: it.giaBan }));
+  const tong = items.reduce((s, it) => s + num(it.soLuong) * num(it.giaBan), 0)
+    + num(order.slThungXop) * num(order.giaThungXop) + num(order.phiShip) + num(order.phiXe);
+  const maxTT = base.reduce((m, o) => Math.max(m, num(o.thuTu)), 0);
+  return Object.assign({}, old || { nguon: '', daThu: 0, chot: '', tinhNo: false, conNo: 0 }, order, {
+    id: order.id || key, items, tongTien: Math.round(tong),
+    thuTu: old && old.ngay === order.ngay ? old.thuTu : maxTT + 1, _pending: true
+  });
 }
 
 /* =================== HÓA ĐƠN (PNG) =================== */
@@ -2224,8 +2322,7 @@ async function saveProductForm(id, btn) {
   const req = { product };
   btn.disabled = true;
   try {
-    await api('saveProduct', req);
-    await loadMaster(); S.day = null; closeSheet(); renderDanhMuc(); toast('Đã lưu sản phẩm');
+    await apiSave('saveProduct', req, { master: true }); S.day = null; closeSheet(); renderDanhMuc(); toast('Đã lưu sản phẩm');
   } catch (e) { toast(e.message, true); btn.disabled = false; }
 }
 
@@ -2333,6 +2430,7 @@ const ACT = {
   today: () => goDate(todayStr()),
   closeSheet: () => closeSheet(),
   newOrder: () => openOrderForm(null),
+  reopenFailed: el => { const ff = S.failed.splice(+el.dataset.i, 1)[0]; if (!ff) return; S.form = ff; S.custQuery = ''; renderOrderForm(); renderDon(); },
   kiemKho: () => openKiemKho(),
   saveKiemKho: el => saveKiemKho(el),
   orderMenu: el => orderMenu(el.dataset.id),
@@ -2340,15 +2438,15 @@ const ACT = {
   invoice: el => showInvoice(el.dataset.id),
   thuDu: el => run(async () => {
     const o = S.day.orders.find(x => x.id === el.dataset.id); if (!o) return;
-    await api('saveThu', { donId: o.id, soTien: num(o.tongTien) });
-    closeSheet(); await afterPay(); toast('Đã ghi thu đủ ' + money(o.tongTien) + ' đ');
+    await apiSave('saveThu', { donId: o.id, soTien: num(o.tongTien) }, PAY);
+    closeSheet(); afterPay(); toast('Đã ghi thu đủ ' + money(o.tongTien) + ' đ');
   }),
   thuNhap: el => run(async () => {
     const o = S.day.orders.find(x => x.id === el.dataset.id); if (!o) return;
     const v = prompt(`Số tiền đã thu cho đơn này (tổng ${money(o.tongTien)} đ):`, moneyIn(o.daThu) || moneyIn(o.tongTien));
     if (v === null) return;
-    await api('saveThu', { donId: o.id, soTien: parseMoney(v) });
-    closeSheet(); await afterPay(); toast('Đã lưu số tiền đã thu');
+    await apiSave('saveThu', { donId: o.id, soTien: parseMoney(v) }, PAY);
+    closeSheet(); afterPay(); toast('Đã lưu số tiền đã thu');
   }),
   chotDon: el => run(async () => {
     const v = el.dataset.v === '1';
@@ -2361,9 +2459,9 @@ const ACT = {
     const soTien = parseMoney($('#tnTien').value);
     if (!soTien) return toast('Chưa nhập số tiền', true);
     el.disabled = true;
-    try { await api('saveThu', { khachId: el.dataset.id, soTien, ngay: $('#tnNgay').value || todayStr(), ghiChu: $('#tnNote').value.trim() }); }
+    try { await apiSave('saveThu', { khachId: el.dataset.id, soTien, ngay: $('#tnNgay').value || todayStr(), ghiChu: $('#tnNote').value.trim() }, PAY); }
     finally { el.disabled = false; }
-    await afterPay(); await openNoSheet(el.dataset.id); toast('Đã lưu khoản thu ' + money(soTien) + ' đ');
+    afterPay(); await openNoSheet(el.dataset.id); toast('Đã lưu khoản thu ' + money(soTien) + ' đ');
     if (S.tab === 'danhmuc') renderDanhMuc();
   }),
   addNoCu: el => run(async () => {
@@ -2371,28 +2469,28 @@ const ACT = {
     if (!soTien) return toast('Chưa nhập số tiền nợ', true);
     if (!$('#ncNgay').value) return toast('Chưa chọn ngày đơn nợ', true);
     el.disabled = true;
-    try { await api('saveNoCu', { item: { khachId: el.dataset.id, ngay: $('#ncNgay').value, soTien, ghiChu: $('#ncNote').value.trim() } }); }
+    try { await apiSave('saveNoCu', { item: { khachId: el.dataset.id, ngay: $('#ncNgay').value, soTien, ghiChu: $('#ncNote').value.trim() } }, PAY); }
     finally { el.disabled = false; }
-    await afterPay(); await openNoSheet(el.dataset.id); toast('Đã thêm nợ cũ ' + money(soTien) + ' đ');
+    afterPay(); await openNoSheet(el.dataset.id); toast('Đã thêm nợ cũ ' + money(soTien) + ' đ');
     if (S.tab === 'danhmuc') renderDanhMuc();
   }),
   delNoCu: el => run(async () => {
     if (!confirm('Xóa khoản nợ cũ này?')) return;
-    await api('deleteNoCu', { id: el.dataset.id });
-    await afterPay(); await openNoSheet(el.dataset.kh); toast('Đã xóa');
+    await apiSave('deleteNoCu', { id: el.dataset.id }, PAY);
+    afterPay(); await openNoSheet(el.dataset.kh); toast('Đã xóa');
     if (S.tab === 'danhmuc') renderDanhMuc();
   }),
   delThu: el => run(async () => {
     if (!confirm('Xóa khoản thu nợ này?')) return;
-    await api('deleteThu', { id: el.dataset.id });
-    await afterPay(); await openNoSheet(el.dataset.kh); toast('Đã xóa');
+    await apiSave('deleteThu', { id: el.dataset.id }, PAY);
+    afterPay(); await openNoSheet(el.dataset.kh); toast('Đã xóa');
     if (S.tab === 'danhmuc') renderDanhMuc();
   }),
   shareInv: () => shareInvoice(),
   delOrder: el => {
     const o = S.day.orders.find(x => x.id === el.dataset.id);
     if (!o || !confirm(`Xóa đơn của ${o.tenKhach}?`)) return;
-    run(async () => { await api('deleteOrder', { id: o.id }); await loadDay(true); closeSheet(); render(); toast('Đã xóa đơn'); });
+    run(async () => { await apiSave('deleteOrder', { id: o.id }, { day: true }); closeSheet(); render(); toast('Đã xóa đơn'); });
   },
   pickCust: el => pickCustomer(el.dataset.id),
   pickHoKD: el => {
@@ -2482,7 +2580,7 @@ const ACT = {
   saveProduct: el => saveProductForm(el.dataset.id, el),
   delProduct: el => {
     if (!confirm('Xóa sản phẩm này? (Lịch sử đơn cũ vẫn được giữ)')) return;
-    run(async () => { await api('deleteProduct', { id: el.dataset.id }); await loadMaster(); S.day = null; closeSheet(); renderDanhMuc(); toast('Đã xóa sản phẩm'); });
+    run(async () => { await apiSave('deleteProduct', { id: el.dataset.id }, { master: true }); S.day = null; closeSheet(); renderDanhMuc(); toast('Đã xóa sản phẩm'); });
   },
   editCustomer: el => openCustomerForm(el.dataset.id),
   saveCustomer: el => saveCustomerForm(el.dataset.id, el),
@@ -2492,7 +2590,7 @@ const ACT = {
   },
   fxAdd: () => { S.fixedDraft.push({ hangMuc: '', chiPhi: 0, soLuong: 1 }); renderDanhMuc(); },
   fxDel: el => { S.fixedDraft.splice(+el.dataset.i, 1); renderDanhMuc(); },
-  fxSave: () => run(async () => { await api('saveFixed', { rows: S.fixedDraft }); await loadMaster(); S.fixedDraft = null; S.rep.key = ''; renderDanhMuc(); toast('Đã lưu chi phí cố định'); }),
+  fxSave: () => run(async () => { await apiSave('saveFixed', { rows: S.fixedDraft }, { master: true }); S.fixedDraft = null; S.rep.key = ''; renderDanhMuc(); toast('Đã lưu chi phí cố định'); }),
   saveSettings: () => run(async () => {
     S.master.settings = await api('saveSettings', { settings: settingsForm() });
     LS.set('master', JSON.stringify(S.master)); S.chiDraft = null; S.rep.key = '';
