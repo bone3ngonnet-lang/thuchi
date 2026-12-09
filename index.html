@@ -574,8 +574,8 @@ function setMaster(m) {
   S.master = m;
   LS.set('master', JSON.stringify(S.master));
 }
-async function loadMaster() {
-  setMaster(await api('getAll', { ngay: todayStr() }));
+async function loadMaster(boCache) {
+  setMaster(await api('getAll', boCache ? { ngay: todayStr(), boCache: true } : { ngay: todayStr() }));
 }
 async function loadDay(force) {
   if (!force && S.day && S.dayDate === S.date) return;
@@ -1050,7 +1050,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.19';
+const APP_VERSION = '2.20';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1236,7 +1236,9 @@ function drawInvoice(o, qr, debt) {
     y += 34;
     // Tổng trọng lượng nằm dưới cột SL, cùng dòng với Tổng tiền
     if (totalKg > 0) { T(fq0(totalKg), X.sl, y, { s: 22, b: 1, a: 'right' }); T('kg', X.dv, y, { s: 22, b: 1 }); }
-    T('Tổng', X.gia, y, { s: 22, b: 1, a: 'right' });
+    // Nhãn tự lùi sang trái theo độ rộng số tiền (số lớn không đè lên chữ)
+    const lblX = (val, s) => { setF(s, 1); return Math.min(X.gia, X.tt - 6 - ctx.measureText(val).width - 28); };
+    T('Tổng', lblX(money(total), 24), y, { s: 22, b: 1, a: 'right' });
     T(money(total), X.tt - 6, y, { s: 24, b: 1, a: 'right', c: '#b3261e' });
     // Công nợ: đã trả đơn này, các đơn nợ cũ, tổng phải trả
     if (coNo) {
@@ -1247,8 +1249,9 @@ function drawInvoice(o, qr, debt) {
         T(money(d.soTien), X.tt - 6, y, { s: 20, a: 'right' });
       });
       y += 14;
-      if (draw) { ctx.strokeStyle = '#1b2733'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X.dv, y); ctx.lineTo(W - P, y); ctx.stroke(); }
-      y += 32; T('Tổng phải trả', X.gia, y, { s: 24, b: 1, a: 'right' });
+      const ptX = lblX(money(phaiTra), 26);
+      if (draw) { ctx.strokeStyle = '#1b2733'; ctx.lineWidth = 1; ctx.beginPath(); setF(24, 1); ctx.moveTo(Math.min(X.dv, ptX - ctx.measureText('Tổng phải trả').width - 10), y); ctx.lineTo(W - P, y); ctx.stroke(); }
+      y += 32; T('Tổng phải trả', ptX, y, { s: 24, b: 1, a: 'right' });
       T(money(phaiTra), X.tt - 6, y, { s: 26, b: 1, a: 'right', c: '#b3261e' });
     }
 
@@ -2259,6 +2262,11 @@ function renderDanhMuc() {
       <div class="card"><div class="card-h">Chi cá nhân (tab Chi)</div>
       <label class="lbl">Các mục chi cá nhân – mỗi dòng 1 mục (đổi tên / xóa / sắp xếp tại đây)</label><textarea class="inp" id="stCn" rows="4">${esc(mucCN().join('\n'))}</textarea>
       <p class="hint">Đổi tên mục thì các khoản đã nhập dưới tên cũ sẽ không hiện trong mục mới.</p></div>
+      <div class="card"><div class="card-h">🔒 Chốt sổ (giúp app nhanh khi dữ liệu nhiều)</div>
+      <label class="lbl">Số tháng gần nhất còn sửa được đơn / ra mẻ / kiểm kho</label>
+      <select class="inp" id="stThangMo">${[['1', '1 tháng (chỉ tháng này)'], ['2', '2 tháng (tháng này + tháng trước)'], ['3', '3 tháng'], ['6', '6 tháng'], ['12', '12 tháng'], ['0', 'Không chốt sổ']]
+        .map(([v, l]) => `<option value="${v}" ${String(st.soThangMo || '2') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <p class="hint">${chotSoText(st)} Công nợ, thu tiền, chi tiêu, báo cáo không bị khóa. Cần sửa đơn cũ hơn: tăng số tháng, lưu, sửa xong rồi giảm lại.</p></div>
       <button class="btn full" data-act="saveSettings">Lưu cài đặt</button>
       <div class="card" style="margin-top:12px"><div class="card-h">Kết nối<span class="sp"></span><span class="muted" style="font-size:10px">Phiên bản ${APP_VERSION}</span></div><p class="hint" style="word-break:break-all">${esc(S.url)}</p>
       <button class="btn danger full" data-act="disconnect">Đổi link / mã PIN</button></div>`;
@@ -2273,7 +2281,13 @@ function settingsForm() {
     mucChiCaNhan: $('#stCn').value.split('\n').map(s => s.trim()).filter(Boolean),
     baoEmail: $('#stMail').checked ? '1' : '0', emailBaoDon: $('#stMailTo').value.trim(),
     telegramToken: $('#stTgTok').value.trim(), telegramChatId: $('#stTgId').value.trim(),
-    ngayBatDauNo: $('#stNoBd').value || settings().ngayBatDauNo || '' };
+    ngayBatDauNo: $('#stNoBd').value || settings().ngayBatDauNo || '', soThangMo: $('#stThangMo').value };
+}
+// Dòng mô tả mốc chốt sổ hiện tại (máy chủ tự tính, lưu trong CaiDat.chotSo)
+function chotSoText(st) {
+  let c = null;
+  try { c = st.chotSo ? (typeof st.chotSo === 'string' ? JSON.parse(st.chotSo) : st.chotSo) : null; } catch (e) { c = null; }
+  return c && c.moc ? `Hiện đã chốt: dữ liệu <b>trước ngày ${esc(dmy(c.moc))}</b> chỉ xem, không sửa được.` : 'Hiện chưa chốt sổ.';
 }
 
 function customerListHtml() {
@@ -2424,7 +2438,7 @@ const ACT = {
   tetSave: el => saveTetForm(el),
   tetDel: () => run(deleteTetForm),
   clearNo: () => { S.custNo = false; renderDanhMuc(); },
-  refresh: () => run(async () => { if (!confirmLeave()) return; await loadMaster(); S.day = null; S.tet.key = ''; S.rep.key = ''; S.cn.key = ''; S.fixedDraft = null; await render(); toast('Đã tải lại dữ liệu'); }),
+  refresh: () => run(async () => { if (!confirmLeave()) return; await loadMaster(true); S.day = null; S.tet.key = ''; S.rep.key = ''; S.cn.key = ''; S.fixedDraft = null; await render(); toast('Đã tải lại dữ liệu'); }),
   prevDay: () => goDate(addDays(S.date, -1)),
   nextDay: () => goDate(addDays(S.date, 1)),
   today: () => goDate(todayStr()),
