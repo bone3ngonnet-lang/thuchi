@@ -500,6 +500,7 @@ async function apiSave(action, data = {}, opt = {}) {
   if (wantDay) req.kemNgay = ngay;
   if (opt.master) req.kemMaster = todayStr();
   const j = await apiRaw(action, req);
+  S.hist = {}; // dữ liệu đã đổi -> "Đơn trước của khách" tải lại khi mở
   if (opt.before) opt.before(j.data);
   const tasks = [];
   if (opt.master) { if (j.master) setMaster(j.master); else tasks.push(loadMaster()); }
@@ -604,6 +605,8 @@ async function refreshDay() {
 /* ---- Lưu nền: đơn hiện lên bảng ngay, lưu lên Google chạy phía sau ---- */
 S.pending = {};   // đơn đang lưu: key -> đơn tạm (hiện ⏳ trên bảng)
 S.failed = [];    // form đơn lưu lỗi, chờ mở lại
+S.hist = {};      // đơn trước của khách đã tải: khachId -> { orders, tong, conNua }
+S.histFor = null; // khách đang mở màn "Đơn trước"
 // Bảng đơn = đơn từ máy chủ (S.day.base) + đơn đang lưu
 function mergePending() {
   if (!S.day) return;
@@ -953,6 +956,7 @@ function orderMenu(id) {
       ${o.tinhNo ? `<button data-act="thuNhap" data-id="${esc(id)}">✍️ Nhập số tiền đã thu</button>` : ''}
       ${web ? `<button data-act="chotDon" data-id="${esc(id)}" data-v="${o.chot ? '0' : '1'}">${o.chot ? '🔓 Mở khóa cho khách sửa' : '🔒 Chốt đơn (khách hết sửa)'}</button>` : ''}
       <button data-act="xemNo" data-id="${esc(o.khachId)}">📒 Công nợ khách${c && num(c.congNo) > 0 ? ` (${money(c.congNo)} đ)` : ''}</button>
+      <button data-act="histKh" data-id="${esc(o.khachId)}">🧾 Đơn trước của khách</button>
       <button data-act="editOrder" data-id="${esc(id)}">✏️ Sửa đơn</button>
       <button data-act="invoice" data-id="${esc(id)}">🧾 Xuất hóa đơn</button>
       ${c && c.sdt ? `<a href="tel:${esc(String(c.sdt).replace(/[^\d+]/g, ''))}">📞 Gọi ${esc(c.sdt)}</a>` : ''}
@@ -1016,8 +1020,8 @@ function renderOrderForm() {
 
 function refreshOrderCalc() {
   const f = S.form; if (!f || !f.khachId) return;
-  const T = dayTotals(), h = HO_KD.includes(f.hoKD) ? f.hoKD : null;
-  const sameDay = f.ngay === S.date;
+  const T = S.day ? dayTotals() : null, h = HO_KD.includes(f.hoKD) ? f.hoKD : null;
+  const sameDay = !!T && f.ngay === S.date && S.dayDate === S.date;
   // Khách gửi chành: tự nhảy thùng xốp theo trọng lượng (khi chưa sửa tay)
   if (!f.txManual) {
     const pm = prodMap();
@@ -1050,7 +1054,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.20';
+const APP_VERSION = '2.21';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1293,8 +1297,8 @@ function drawInvoice(o, qr, debt) {
 }
 
 let invCanvas = null, invName = '';
-async function showInvoice(id) {
-  const o = S.day.orders.find(x => x.id === id); if (!o) return;
+async function showInvoice(id, oSan) {
+  const o = oSan || S.day.orders.find(x => x.id === id); if (!o) return;
   const [qr, debt] = await Promise.all([loadQR(o.hoKD), invoiceDebt(o)]);
   // In hóa đơn đơn online -> tự chốt (khách hết tự sửa)
   if (o.nguon === 'web' && !o.chot) run(async () => { o.chot = await api('chotDon', { id: o.id }); if (S.tab === 'don') renderDon(); });
@@ -1313,6 +1317,72 @@ async function shareInvoice() {
   } else {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = invName; a.click();
   }
+}
+
+/* =================== ĐƠN TRƯỚC CỦA KHÁCH (v2.21) =================== */
+// Chỉ tải khi bấm, mỗi lần 3 đơn; đã xem thì nhớ trong máy (S.hist) tới khi có lưu thay đổi / bấm ⟳
+const HIST_N = 3;
+async function openHist(khachId) {
+  const c = custById(khachId);
+  S.histFor = khachId;
+  if (!S.hist[khachId]) {
+    openSheet(`<div class="sheet-head"><h3>🧾 Đơn trước · ${esc(c ? c.ten : '')}</h3><button class="x" data-act="closeSheet">✕</button></div>
+      <div class="sheet-body"><div class="skel"></div><div class="skel" style="margin-top:10px"></div></div>`);
+    let d;
+    try { d = await api('donKhach', { khachId, tu: 0, n: HIST_N }); }
+    catch (e) { if (S.histFor === khachId) closeSheet(); throw e; }
+    S.hist[khachId] = { orders: d.orders, tong: d.tong, conNua: d.conNua };
+  }
+  if (S.histFor === khachId) renderHist(khachId);
+}
+async function histMore(khachId, btn) {
+  const h = S.hist[khachId]; if (!h) return;
+  btn.disabled = true; btn.textContent = 'Đang tải…';
+  try {
+    const d = await api('donKhach', { khachId, tu: h.orders.length, n: HIST_N });
+    h.orders = h.orders.concat(d.orders); h.tong = d.tong; h.conNua = d.conNua;
+  } finally { btn.disabled = false; }
+  if (S.histFor === khachId) renderHist(khachId);
+}
+function renderHist(khachId) {
+  const c = custById(khachId), h = S.hist[khachId], pm = prodMap();
+  const line = (ten, sl, gia, tt) => `<div class="no-row"><span>${ten}${sl !== '' ? `<small>${sl} × ${money(gia)}</small>` : ''}</span><b>${money(tt)}</b></div>`;
+  const card = o => {
+    const it = o.items.map(i => { const p = pm[i.spId] || {}; return line(esc(p.ten || i.tenSp), fq0(i.soLuong) + ' ' + esc(p.donVi || ''), i.giaBan, num(i.soLuong) * num(i.giaBan)); }).join('');
+    const ext = (num(o.slThungXop) > 0 ? line('Thùng xốp', fq0(o.slThungXop) + ' thùng', o.giaThungXop, num(o.slThungXop) * num(o.giaThungXop)) : '')
+      + (num(o.phiShip) > 0 ? line('Phí ship', '', 0, o.phiShip) : '') + (num(o.phiXe) > 0 ? line('Phí xe (trả hộ)', '', 0, o.phiXe) : '');
+    const tt = !o.tinhNo ? '' : num(o.conNo) > 0 ? ` · <b class="owe">còn nợ ${money(o.conNo)}</b>` : ' · <b class="paid">✓ đã thu</b>';
+    return `<div class="card"><div class="card-h">📅 ${esc(dmy(o.ngay))}${o.hoKD ? ' · Hộ ' + esc(o.hoKD) : ''}${o.nguon === 'web' ? ' · 🌐' : ''}</div>
+      ${it || '<p class="hint">Đơn không có sản phẩm.</p>'}${ext}
+      ${o.ghiChu ? `<p class="hint">Ghi chú: ${esc(o.ghiChu)}</p>` : ''}
+      <p style="margin:6px 0 8px">Tổng <b>${money(o.tongTien)} đ</b>${tt}</p>
+      <div class="btn-row"><button class="btn" style="height:34px" data-act="histCopy" data-kh="${esc(khachId)}" data-id="${esc(o.id)}">📋 Chép thành đơn mới</button></div>
+      <div class="btn-row" style="margin-top:6px"><button class="btn ghost" style="height:34px" data-act="histInv" data-kh="${esc(khachId)}" data-id="${esc(o.id)}">🧾 Hóa đơn</button>
+      <button class="btn ghost" style="height:34px" data-act="histDay" data-kh="${esc(khachId)}" data-id="${esc(o.id)}">📅 Mở ngày đó</button></div></div>`;
+  };
+  openSheet(`<div class="sheet-head"><h3>🧾 Đơn trước · ${esc(c ? c.ten : (h.orders[0] || {}).tenKhach || '')}</h3><button class="x" data-act="closeSheet">✕</button></div>
+    <div class="sheet-body">
+      <p class="hint" style="margin-top:0">${h.tong ? `Khách có ${h.tong} đơn · đang xem ${h.orders.length} đơn gần nhất.` : 'Khách chưa có đơn nào.'}</p>
+      ${h.orders.map(card).join('')}
+      ${h.conNua ? `<button class="btn ghost full" data-act="histMore" data-kh="${esc(khachId)}">Xem thêm ${HIST_N} đơn cũ hơn</button>` : ''}
+    </div><div style="height:calc(var(--sab) + 6px)"></div>`);
+  S.histFor = khachId;
+}
+const histOrder = el => ((S.hist[el.dataset.kh] || { orders: [] }).orders.find(o => o.id === el.dataset.id));
+// Chép đơn cũ thành đơn mới của ngày đang xem: giữ món + số lượng + hộ, giá theo giá HIỆN TẠI của khách
+async function histCopy(el) {
+  const o = histOrder(el); if (!o) return;
+  if (!custById(o.khachId)) return toast('Không tìm thấy khách này trong danh mục', true);
+  S.histFor = null;
+  if (!S.day || S.dayDate !== S.date) { el.disabled = true; try { await loadDay(); } catch (e) { /* vẫn chép được, chỉ thiếu số "kho còn" */ } }
+  openOrderForm(null);
+  pickCustomer(o.khachId);
+  const f = S.form;
+  if (HO_KD.includes(o.hoKD)) f.hoKD = o.hoKD;
+  let bo = 0;
+  o.items.forEach(it => { if (f.items[it.spId]) f.items[it.spId].sl = num(it.soLuong); else bo++; });
+  renderOrderForm();
+  toast(`Đã chép đơn ${dmy(o.ngay)} – kiểm tra rồi bấm Lưu` + (bo ? ` (bỏ ${bo} SP đã xóa)` : ''));
 }
 
 /* =================== TAB LỘ TRÌNH =================== */
@@ -2354,6 +2424,7 @@ function openCustomerForm(id, preset) {
     <div class="row2"><div><label class="lbl">Phí ship (khách trả)</label><input class="inp money" inputmode="numeric" id="cShip" value="${moneyIn(c.phiShip)}" placeholder="0"></div>
     <div><label class="lbl">Giá thùng xốp</label><input class="inp money" inputmode="numeric" id="cTx" value="${moneyIn(c.giaThungXop)}" placeholder="0"></div></div>
     <label class="lbl">Ghi chú</label><textarea class="inp" id="cNote" rows="2">${esc(c.ghiChu)}</textarea>
+    ${id ? `<button class="btn ghost full" style="margin-top:8px" data-act="histKh" data-id="${esc(id)}">🧾 Đơn trước của khách</button>` : ''}
     ${id ? `<button class="btn ghost full" style="margin-top:8px" data-act="xemNo" data-id="${esc(id)}">📒 Công nợ hiện tại: <b class="${num(c.congNo) > 0 ? 'owe' : 'paid'}">&nbsp;${money(c.congNo)} đ</b></button>
       <p class="hint">Nợ cũ trước khi dùng app: bấm nút trên › <b>Thêm nợ cũ</b> (ghi ngày đơn nợ).</p>` : ''}
     <label class="switch"><span>Gửi qua nhà xe / chành</span><input type="checkbox" id="cGx" ${gx ? 'checked' : ''}></label>
@@ -2407,7 +2478,7 @@ function openSheet(html) {
 }
 function closeSheet() {
   $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on');
-  S.form = null; S.cnForm = null; S.tf = null; custReturnToOrder = false;
+  S.form = null; S.cnForm = null; S.tf = null; custReturnToOrder = false; S.histFor = null;
   closeMapPicker();
 }
 
@@ -2438,7 +2509,7 @@ const ACT = {
   tetSave: el => saveTetForm(el),
   tetDel: () => run(deleteTetForm),
   clearNo: () => { S.custNo = false; renderDanhMuc(); },
-  refresh: () => run(async () => { if (!confirmLeave()) return; await loadMaster(true); S.day = null; S.tet.key = ''; S.rep.key = ''; S.cn.key = ''; S.fixedDraft = null; await render(); toast('Đã tải lại dữ liệu'); }),
+  refresh: () => run(async () => { if (!confirmLeave()) return; await loadMaster(true); S.day = null; S.hist = {}; S.tet.key = ''; S.rep.key = ''; S.cn.key = ''; S.fixedDraft = null; await render(); toast('Đã tải lại dữ liệu'); }),
   prevDay: () => goDate(addDays(S.date, -1)),
   nextDay: () => goDate(addDays(S.date, 1)),
   today: () => goDate(todayStr()),
@@ -2469,6 +2540,11 @@ const ACT = {
     closeSheet(); if (S.tab === 'don') renderDon(); toast(v ? 'Đã chốt đơn' : 'Đã mở khóa – khách sửa được');
   }),
   xemNo: el => run(() => openNoSheet(el.dataset.id)),
+  histKh: el => run(() => openHist(el.dataset.id)),
+  histMore: el => run(() => histMore(el.dataset.kh, el)),
+  histCopy: el => run(() => histCopy(el)),
+  histInv: el => { const o = histOrder(el); if (o) { S.histFor = null; run(() => showInvoice(o.id, o)); } },
+  histDay: el => { const o = histOrder(el); if (!o) return; closeSheet(); if (S.tab !== 'don') go('don'); goDate(o.ngay); },
   thuNoSave: el => run(async () => {
     const soTien = parseMoney($('#tnTien').value);
     if (!soTien) return toast('Chưa nhập số tiền', true);
