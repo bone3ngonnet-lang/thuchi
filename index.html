@@ -288,6 +288,16 @@ table.tbl{border-collapse:collapse;width:100%;font-size:10px}
 .ship3 b{font-size:11px}
 
 /* Fixed costs editor */
+.gt td{padding:4px 3px}
+.gt input,.gt select{width:100%;min-width:0;height:30px;border:1px solid #d5dde3;border-radius:7px;padding:0 6px;font-size:12px;background:#fff;text-align:right}
+.gt input.t{text-align:left}
+.gt td.x button{border:0;background:none;color:var(--red);font-size:14px;padding:0 4px}
+.gt-kq{background:#e0f2f1;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:12px}
+.gt-kq div{display:flex;justify-content:space-between;padding:2px 0}
+.gt-kq .big{font-size:16px;font-weight:800;color:#0f766e;border-top:1px solid #9fd3cf;margin-top:4px;padding-top:6px}
+.gt-f{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.gt-f label{font-size:10px;color:var(--muted);font-weight:600}
+.gt-f input{width:100%;height:32px;border:1px solid #d5dde3;border-radius:8px;padding:0 8px;font-size:13px}
 .fx-row{display:grid;grid-template-columns:1fr 112px 46px 34px;gap:6px;align-items:center;margin-bottom:6px}
 .fx-row input{height:42px;border:1px solid #d3dbe1;border-radius:10px;padding:0 8px;width:100%;background:#fff}
 .fx-row input.money,.fx-row input.qin{text-align:right}
@@ -633,9 +643,10 @@ function resetDrafts() {
   S.nhapDraft = clone(S.day ? S.day.nhap : {}); S.nhapDirty = false;
   S.chiDraft = null; S.chiDirty = false;
   S.route = null; S.routeDirty = false;
+  S.gt = null; S.gtDirty = false;
   hideSaveBar();
 }
-const isDirty = () => S.nhapDirty || S.chiDirty || S.routeDirty;
+const isDirty = () => S.nhapDirty || S.chiDirty || S.routeDirty || S.gtDirty;
 function confirmLeave() {
   if (!isDirty()) return true;
   if (!confirm('Có thay đổi chưa lưu. Bỏ qua thay đổi?')) return false;
@@ -643,7 +654,7 @@ function confirmLeave() {
 }
 
 /* =================== ĐIỀU HƯỚNG =================== */
-const TITLES = { tet: 'Kế hoạch Tết', home: 'Trang chủ', don: 'Đơn hàng', lotrinh: 'Lộ trình giao', chi: 'Chi trong ngày', baocao: 'Báo cáo', danhmuc: 'Danh mục' };
+const TITLES = { giathanh: 'Giá thành', tet: 'Kế hoạch Tết', home: 'Trang chủ', don: 'Đơn hàng', lotrinh: 'Lộ trình giao', chi: 'Chi trong ngày', baocao: 'Báo cáo', danhmuc: 'Danh mục' };
 const DAY_TABS = ['don', 'lotrinh', 'chi'];
 
 // dm: mở thẳng mục con của Danh mục (sp / kh / cd / st); no: chỉ khách còn nợ
@@ -689,7 +700,7 @@ async function render() {
     try { await loadDay(); } catch (e) { main().innerHTML = `<div class="alert red">${esc(e.message)}</div><button class="btn full" data-act="refresh">Thử lại</button>`; return; }
     if (!DAY_TABS.includes(S.tab)) return;
   }
-  ({ tet: renderTet, don: renderDon, lotrinh: renderLoTrinh, chi: renderChi, baocao: renderBaoCao, danhmuc: renderDanhMuc })[S.tab]();
+  ({ giathanh: renderGiaThanh, tet: renderTet, don: renderDon, lotrinh: renderLoTrinh, chi: renderChi, baocao: renderBaoCao, danhmuc: renderDanhMuc })[S.tab]();
 }
 
 function showSaveBar(label, fn) {
@@ -743,6 +754,7 @@ const HOME_ICON = {
   baocao: '<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',
   tet: '<path d="M12 2v2.5M9.5 4.5h5"/><path d="M6.5 7.5h11"/><path d="M6.5 7.5C4.6 9 4 10.9 4 12.5S4.6 16 6.5 17.5h11c1.9-1.5 2.5-3.4 2.5-5s-.6-3.5-2.5-5"/><path d="M10 7.8c-.9 1.4-1.3 3-1.3 4.7s.4 3.3 1.3 4.7M14 7.8c.9 1.4 1.3 3 1.3 4.7s-.4 3.3-1.3 4.7"/><path d="M12 17.5v2.5M10.5 22h3"/>',
   cd: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  giathanh: '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6.5h8v3H8z"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/>',
   no: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
   st: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
@@ -767,6 +779,7 @@ function renderHome() {
     ['tet', 'Đơn Tết', '', '', '#c81e1e', '#ffe9e3', `Tết ${tetAll().cur}`],
     ['danhmuc', 'Khách hàng', 'kh', '', '#1d5f99', '#e8f1fa', `${custs.length} khách`],
     ['danhmuc', 'Sản phẩm', 'sp', '', '#b26a00', '#fff1dc', `${activeProducts().length} loại`],
+    ['giathanh', 'Giá thành', '', '', '#0f766e', '#e0f2f1', 'bò né · bít'],
     ['lotrinh', 'Lộ trình', '', '', '#c2410c', '#ffece3', 'giao hàng'],
     ['chi', 'Chi tiêu', '', '', '#7c3aed', '#f1eafe', 'trong ngày'],
     ['baocao', 'Báo cáo', '', '', '#0e7490', '#e0f4f8', 'tuần · tháng'],
@@ -1054,7 +1067,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.21';
+const APP_VERSION = '2.22';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1905,7 +1918,7 @@ function reportHtml(d) {
 // tu: ngày giao đầu tiên; amDau: ngày âm của ngày đó; hàng giao ngày X được làm (trộn gia vị) ngày X-1.
 // Hệ số theo 1 thùng: mã 41 ra ne41 kg né + bit41 kg bít, tốn me41 mẻ; mã 46 ra ne46 kg né, tốn me46 mẻ.
 // dauMe: lít dầu ăn cho 1 mẻ; lCan: lít / 1 can dầu
-const TET_DEF = { tu: '2027-01-28', amDau: 21, soNgay: 7, ne41: 16.5, bit41: 8, me41: 0.75, ne46: 30, me46: 1, tonNe: 0, tonBit: 0, truNe: 0, truBit: 0, dauMe: 2.8, lCan: 28 };
+const TET_DEF = { tu: '2027-01-28', amDau: 21, soNgay: 7, ne41: 16.5, bit41: 8, me41: 0.75, ne46: 30, me46: 1, tonNe: 0, tonBit: 0, truNe: 0, truBit: 0, dauMe: 3.5, lCan: 28 };
 // Mỗi mùa Tết lưu riêng: CaiDat.tetCH = {cur: '2027', ds: {'2027': {...cài đặt}, '2028': {...}}}
 function tetAll() {
   let v = S.master && S.master.settings.tetCH;
@@ -1921,6 +1934,7 @@ function tetCfg(year) {
   const c = Object.assign({}, TET_DEF, a.ds[y] || {});
   Object.keys(TET_DEF).forEach(k => { if (k !== 'tu') c[k] = num(c[k]); });
   c.soNgay = Math.max(1, Math.round(c.soNgay)); c.amDau = Math.round(c.amDau);
+  if (c.dauMe === 2.8) c.dauMe = 3.5; // (v2.22) 1 mẻ dùng 3,5 L dầu (số cũ 2,8 đã lưu -> tự đổi)
   c.year = y;
   return c;
 }
@@ -2078,15 +2092,22 @@ async function renderTet() {
     </tbody><tfoot><tr><td>Tổng</td>${used.map(p => `<td>${fx(colTot(p) + num(T.unsplit[p.id]))}</td>`).join('')}</tr></tfoot></table></div>`;
   h += `<p class="hint">Gồm mọi đơn trong các ngày này (cả đơn thường, đơn online) + phần đơn tổng chưa chia.</p></div>`;
 
+  // (v2.22) Bật / tắt cho khách đặt Tết qua link đặt hàng
+  const onl = String(settings().tetOnline) === '1';
+  h += `<div class="card"><label class="switch"><span>🌐 Cho khách đặt Tết qua link đặt hàng<br><small class="muted">${onl
+      ? `ĐANG BẬT: trang đặt hàng có nút "Đặt số lượng bán Tết…". Khách gửi số lượng → vào Đơn tổng Tết ${esc(all.cur)} bên dưới (có dấu 🌐), báo Telegram/Gmail.`
+      : 'Đang tắt: khách không thấy nút đặt Tết. Bật khi bạn muốn nhận đơn Tết online.'}</small></span>
+    <input type="checkbox" id="tetOnl" ${onl ? 'checked' : ''}></label></div>`;
+
   // Danh sách đơn tổng
-  const sum = t => Object.keys(t.items).filter(k => num(t.items[k])).map(k => `${esc((pm[k] || {}).ten || k)} ${fx(t.items[k])}`).join(' · ');
+  const sum = t =>Object.keys(t.items).filter(k => num(t.items[k])).map(k => `${esc((pm[k] || {}).ten || k)} ${fx(t.items[k])}`).join(' · ');
   h += `<div class="card"><div class="card-h">Đơn tổng của khách (${T.dts.length})<span class="sp"></span></div>
     <button class="btn full" style="margin-bottom:10px" data-act="tetNew">＋ Thêm đơn tổng</button>
     ${T.dts.length ? T.dts.slice().sort((a, b) => String(a.tenKhach).localeCompare(String(b.tenKhach), 'vi')).map(t => {
       const remK = Object.keys(t.rem);
       const st = !remK.length ? '<span class="badge" style="background:var(--pri-soft);color:var(--pri-d)">✓ Đã chia đủ</span>'
         : `<span class="badge red">${remK.some(k => t.rem[k] < 0) ? 'Chia lệch' : 'Còn chia'}: ${remK.map(k => `${esc((pm[k] || {}).ten || k)} ${t.rem[k] > 0 ? '' : '+'}${fx(Math.abs(t.rem[k]))}`).join(', ')}</span>`;
-      return `<div class="li" data-act="tetEdit" data-id="${esc(t.id)}"><div class="mid"><b>${esc(t.tenKhach)} ${t.hoKD ? `<span class="badge hk">${esc(t.hoKD)}</span>` : ''}</b>
+      return `<div class="li" data-act="tetEdit" data-id="${esc(t.id)}"><div class="mid"><b>${String(t.ghiChu || '').includes('🌐') ? '🌐 ' : ''}${esc(t.tenKhach)} ${t.hoKD ? `<span class="badge hk">${esc(t.hoKD)}</span>` : '<span class="badge red">chưa chọn hộ</span>'}</b>
         <small>${sum(t) || '—'}</small><small class="tags" style="margin-top:3px">${st}</small></div><div class="rt">›</div></div>`;
     }).join('') : '<div class="empty" style="padding:14px">Chưa có đơn tổng. Bấm "Thêm đơn tổng" để nhập tổng số lượng của từng khách, rồi chia ra các ngày.</div>'}
   </div>`;
@@ -2280,12 +2301,182 @@ async function deleteTetForm() {
   closeSheet(); await loadTet(true); renderTet(); toast('Đã xóa đơn tổng');
 }
 
+/* =================== GIÁ THÀNH (v2.22) =================== */
+/*
+ * Bảng nguyên liệu: giá mua / số lượng mua được (quy ra ĐVT) = đơn giá; "Dùng / mẻ" = định mức cho 1 mẻ gia vị chuẩn.
+ * Công thức (1 thùng thịt): Tổng = kg thịt × giá + số mẻ gia vị × tiền 1 mẻ − phụ phẩm bán lại (kg × giá).
+ * Giá thành 1kg = Tổng ÷ tổng kg thành phẩm (né, bít… chia đều theo kg).
+ * Lưu trong CaiDat.giaThanh (JSON). Nút "Áp dụng" ghi giá thành vào giá nhập SP có liên kết, kèm ngày áp dụng.
+ */
+function gtDef() {
+  const sp = tetSp();
+  // Số liệu từ file giathanh.xlsx (1 mẻ = 20kg bò mã 46 -> 30kg né). Quy cách đã quy ra ĐVT:
+  // C: 6 can × 1,8 lít · D–I: giá cho 0,5kg · L: 8 chai × 0,85 lít
+  const nl = [['A', 'kg', 1070000, 20, 0.6], ['B', 'kg', 240000, 12, 0.5], ['C', 'lít', 350000, 10.8, 0.8], ['D', 'kg', 150000, 0.5, 0.04],
+    ['E', 'kg', 160000, 0.5, 0.04], ['F', 'kg', 70000, 0.5, 0.04], ['G', 'kg', 55000, 0.5, 0.04], ['H', 'kg', 130000, 0.5, 0.04],
+    ['I', 'kg', 70000, 0.5, 0.08], ['J', 'kg', 50000, 1, 0.03], ['K (dầu ăn)', 'lít', 960000, 27.5, 3.5], ['L', 'lít', 500000, 6.8, 0.4],
+    ['M', 'kg', 14000, 1, 1], ['N', 'kg', 40000, 1, 0.5], ['O', 'kg', 30000, 1, 0.5], ['P', 'lít', 555000, 12, 0.05]]
+    .map(([ten, dvt, gia, sl, dm]) => ({ ten, dvt, gia, sl, dm }));
+  return { nl, lichSu: [], ct: [
+    { ten: 'Bò né – thùng mã 46', thitTen: 'Bò mã 46', thitKg: 20, thitGia: 153000, me: 1, ra: [{ ten: 'Bò né', kg: 30, spId: sp.ne }], phu: [] },
+    { ten: 'Bò né + bít – thùng mã 41', thitTen: 'Bò mã 41', thitKg: 20, thitGia: 145000, me: 0.75,
+      ra: [{ ten: 'Bò né', kg: 16.5, spId: '' }, { ten: 'Bò bít', kg: 8, spId: sp.bit }], phu: [{ ten: 'Thịt vụn', kg: 4, gia: 30000 }] }
+  ] };
+}
+function gtLoad() {
+  let v = S.master && S.master.settings.giaThanh;
+  try { v = typeof v === 'string' ? (v ? JSON.parse(v) : null) : v; } catch (e) { v = null; }
+  if (!(v && Array.isArray(v.nl) && Array.isArray(v.ct))) return gtDef();
+  // Bảng đã lưu khi thịt 41 còn giá tạm -> giá thật 145.000 đ/kg
+  v.ct.forEach(c => { if (c.thitTam) { c.thitGia = 145000; delete c.thitTam; } });
+  return v;
+}
+const gtDg = n => (num(n.sl) > 0 ? num(n.gia) / num(n.sl) : 0);            // đơn giá / 1 ĐVT
+const gtMe = G => G.nl.reduce((s, n) => s + gtDg(n) * num(n.dm), 0);         // tiền 1 mẻ gia vị
+function gtCt(G, c) {
+  const thit = num(c.thitKg) * num(c.thitGia), giaVi = num(c.me) * gtMe(G);
+  const phu = (c.phu || []).reduce((s, p) => s + num(p.kg) * num(p.gia), 0);
+  const kg = (c.ra || []).reduce((s, r) => s + num(r.kg), 0), tong = thit + giaVi - phu;
+  return { thit, giaVi, phu, kg, tong, perKg: kg > 0 ? tong / kg : 0 };
+}
+// SP liên kết -> giá thành mới (1 SP chỉ được lấy từ 1 công thức)
+function gtLinks(G) {
+  const pm = prodMap(), m = {}, dup = [];
+  G.ct.forEach(c => {
+    const k = gtCt(G, c);
+    (c.ra || []).forEach(r => {
+      if (!r.spId || !pm[r.spId]) return;
+      if (m[r.spId]) { dup.push(pm[r.spId].ten); return; }
+      m[r.spId] = { spId: r.spId, ten: pm[r.spId].ten, cu: num(pm[r.spId].giaNhap), moi: Math.round(k.perKg), tu: c.ten };
+    });
+  });
+  return { list: Object.values(m), dup: [...new Set(dup)] };
+}
+
+function renderGiaThanh() {
+  if (!S.gt) { S.gt = clone(gtLoad()); S.gtDirty = false; }
+  const G = S.gt, ps = activeProducts();
+  const mi = (path, v, cls) => `<input class="${cls || 'money'}" inputmode="${cls === 't' ? 'text' : cls === 'qin' ? 'decimal' : 'numeric'}" data-gt="${path}" value="${esc(cls === 't' ? (v || '') : cls === 'qin' ? qIn(v) : moneyIn(v))}"${cls === 't' ? ' autocomplete="off"' : ' placeholder="0"'}>`;
+  let h = `<div class="card"><div class="card-h">🧪 Nguyên liệu – 1 mẻ gia vị chuẩn</div>
+    <p class="hint" style="margin-top:-4px">Nhập <b>giá mua</b> và <b>mua được bao nhiêu</b> (quy ra ĐVT: VD can 27,5 lít, thùng 20 kg) → app tự ra đơn giá. "Dùng/mẻ" là lượng dùng cho 1 mẻ chuẩn.</p>
+    <div class="tbl-wrap"><table class="tbl gt"><thead><tr><th>Nguyên liệu</th><th>ĐVT</th><th>Giá mua</th><th>Mua được</th><th>Đơn giá</th><th>Dùng/mẻ</th><th>Tiền/mẻ</th><th></th></tr></thead><tbody>
+    ${G.nl.map((n, i) => `<tr><td style="min-width:92px">${mi(`nl.${i}.ten`, n.ten, 't')}</td><td style="width:46px">${mi(`nl.${i}.dvt`, n.dvt, 't')}</td>
+      <td style="min-width:84px">${mi(`nl.${i}.gia`, n.gia)}</td><td style="width:56px">${mi(`nl.${i}.sl`, n.sl, 'qin')}</td>
+      <td id="gtDg-${i}"></td><td style="width:56px">${mi(`nl.${i}.dm`, n.dm, 'qin')}</td><td id="gtTt-${i}"></td>
+      <td class="x"><button data-act="gtDel" data-p="nl" data-i="${i}">✕</button></td></tr>`).join('')}
+    </tbody><tfoot><tr><td>Tổng 1 mẻ gia vị</td><td></td><td></td><td></td><td></td><td></td><td id="gtMe"></td><td></td></tr></tfoot></table></div>
+    <button class="btn ghost full" style="margin-top:8px" data-act="gtAdd" data-p="nl">＋ Thêm nguyên liệu</button></div>`;
+  G.ct.forEach((c, j) => {
+    h += `<div class="card"><div class="card-h" style="gap:6px"><input class="inp" style="height:34px;font-weight:700" data-gt="ct.${j}.ten" value="${esc(c.ten)}"><button class="link" style="color:var(--red)" data-act="gtDel" data-p="ct" data-i="${j}">Xóa</button></div>
+      <div class="gt-f"><div><label>Thịt</label><input data-gt="ct.${j}.thitTen" value="${esc(c.thitTen || '')}"></div>
+        <div><label>Kg / thùng</label><input class="qin" inputmode="decimal" data-gt="ct.${j}.thitKg" value="${qIn(c.thitKg)}"></div>
+        <div><label>Giá 1 kg thịt</label><input class="money" inputmode="numeric" data-gt="ct.${j}.thitGia" value="${moneyIn(c.thitGia)}"></div></div>
+      ${c.thitTam ? `<div class="alert yellow" style="margin:8px 0 0;font-size:11px" id="gtTam-${j}">⚠️ Chưa có giá ${esc(c.thitTen || 'thịt')} – đang tạm lấy bằng giá thùng 46. Nhập giá thật vào ô "Giá 1 kg thịt".</div>` : ''}
+      <div class="gt-f" style="margin-top:6px"><div><label>Số mẻ gia vị</label><input class="qin" inputmode="decimal" data-gt="ct.${j}.me" value="${qIn(c.me)}"></div><div style="grid-column:span 2;align-self:end" class="hint">1 thùng dùng bao nhiêu mẻ gia vị chuẩn ở bảng trên</div></div>
+      <div class="sec-t">Thành phẩm (giá thành chia đều theo kg)</div>
+      <table class="tbl gt" style="width:100%"><thead><tr><th>Tên</th><th>Kg</th><th>Cập nhật giá nhập SP</th><th></th></tr></thead><tbody>
+      ${(c.ra || []).map((r, k) => `<tr><td>${mi(`ct.${j}.ra.${k}.ten`, r.ten, 't')}</td><td style="width:60px">${mi(`ct.${j}.ra.${k}.kg`, r.kg, 'qin')}</td>
+        <td><select data-gt="ct.${j}.ra.${k}.spId"><option value="">— không —</option>${ps.map(p => `<option value="${esc(p.id)}" ${p.id === r.spId ? 'selected' : ''}>${esc(p.ten)}</option>`).join('')}</select></td>
+        <td class="x"><button data-act="gtDel" data-p="ct.${j}.ra" data-i="${k}">✕</button></td></tr>`).join('')}</tbody></table>
+      <button class="link" data-act="gtAdd" data-p="ct.${j}.ra">＋ Thêm thành phẩm</button>
+      <div class="sec-t">Phụ phẩm bán lại (trừ vào chi phí)</div>
+      ${(c.phu || []).length ? `<table class="tbl gt" style="width:100%"><thead><tr><th>Tên</th><th>Kg</th><th>Giá bán 1 kg</th><th></th></tr></thead><tbody>
+      ${c.phu.map((p, k) => `<tr><td>${mi(`ct.${j}.phu.${k}.ten`, p.ten, 't')}</td><td style="width:60px">${mi(`ct.${j}.phu.${k}.kg`, p.kg, 'qin')}</td><td>${mi(`ct.${j}.phu.${k}.gia`, p.gia)}</td>
+        <td class="x"><button data-act="gtDel" data-p="ct.${j}.phu" data-i="${k}">✕</button></td></tr>`).join('')}</tbody></table>` : ''}
+      <button class="link" data-act="gtAdd" data-p="ct.${j}.phu">＋ Thêm phụ phẩm</button>
+      <div class="gt-kq" id="gtKq-${j}"></div></div>`;
+  });
+  h += `<button class="btn ghost full" style="margin-bottom:12px" data-act="gtAdd" data-p="ct">＋ Thêm công thức (thùng thịt khác)</button>
+    <div class="card"><div class="card-h">📌 Áp dụng vào giá nhập sản phẩm</div>
+      <label class="lbl" style="margin-top:0">Áp dụng từ ngày (đơn từ ngày này được tính lại giá nhập → lợi nhuận)</label>
+      <input class="inp" type="date" id="gtTuNgay" value="${esc(todayStr())}">
+      <div id="gtAp" style="margin-top:8px"></div>
+      <button class="btn full" style="margin-top:8px" data-act="gtApply">Cập nhật giá nhập sản phẩm</button>
+      <p class="hint">Bấm "Lưu bảng giá thành" (thanh dưới) nếu chỉ muốn lưu số liệu mà chưa đổi giá nhập.</p></div>`;
+  const ls = (G.lichSu || []).slice(-6).reverse();
+  if (ls.length) h += `<div class="card"><div class="card-h">Lịch sử áp dụng</div>${ls.map(x => `<div class="hint" style="margin:0 0 6px"><b>${esc(dmy(x.luc.slice(0, 10)))} ${esc(x.luc.slice(11, 16))}</b> · từ ngày ${esc(dmy(x.tuNgay || x.luc.slice(0, 10)))}<br>
+    ${x.items.map(i => `${esc(i.ten)}: ${money(i.cu)} → <b>${money(i.moi)}</b>`).join(' · ')}</div>`).join('')}</div>`;
+  main().innerHTML = h;
+  gtCalc();
+  if (S.gtDirty) showSaveBar('Lưu bảng giá thành', saveGt);
+}
+function gtCalc() {
+  const G = S.gt; if (!G) return;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.innerHTML = v; };
+  G.nl.forEach((n, i) => { set('gtDg-' + i, money(gtDg(n))); set('gtTt-' + i, money(gtDg(n) * num(n.dm))); });
+  set('gtMe', '<b>' + money(gtMe(G)) + '</b>');
+  G.ct.forEach((c, j) => {
+    const k = gtCt(G, c);
+    set('gtKq-' + j, `<div><span>Tiền thịt: ${fq0(c.thitKg)} kg × ${money(c.thitGia)}</span><b>${money(k.thit)}</b></div>
+      <div><span>Gia vị: ${fq0(c.me)} mẻ × ${money(gtMe(G))}</span><b>${money(k.giaVi)}</b></div>
+      ${k.phu ? `<div><span>Trừ phụ phẩm bán lại</span><b>−${money(k.phu)}</b></div>` : ''}
+      <div><span>Tổng chi phí 1 thùng</span><b>${money(k.tong)}</b></div>
+      <div><span>Thành phẩm</span><b>${fq0(k.kg)} kg${(c.ra || []).length > 1 ? ' (' + c.ra.map(r => `${esc(r.ten)} ${fq0(r.kg)}`).join(' + ') + ')' : ''}</b></div>
+      <div class="big"><span>Giá thành 1 kg</span><span>${money(k.perKg)} đ</span></div>`);
+  });
+  const L = gtLinks(G);
+  set('gtAp', (L.dup.length ? `<div class="alert red" style="margin:0 0 6px">SP ${esc(L.dup.join(', '))} đang liên kết ở 2 công thức – chỉ chọn ở 1 công thức.</div>` : '')
+    + (L.list.length ? L.list.map(x => `<div class="li" style="cursor:default"><div class="mid"><b>${esc(x.ten)}</b><small>theo ${esc(x.tu)}</small></div>
+      <div class="rt">${money(x.cu)} → <b style="color:${x.moi > x.cu ? 'var(--red)' : 'var(--pri-d)'}">${money(x.moi)}</b><small>giá nhập hiện tại → mới</small></div></div>`).join('')
+      : '<div class="hint">Chưa có thành phẩm nào liên kết sản phẩm (chọn ở cột "Cập nhật giá nhập SP").</div>'));
+}
+function gtPath(path) {
+  const ks = path.split('.'); let o = S.gt;
+  for (let i = 0; i < ks.length - 1; i++) o = o[/^\d+$/.test(ks[i]) ? +ks[i] : ks[i]];
+  return { o, k: ks[ks.length - 1] };
+}
+function gtInput(t) {
+  if (!S.gt) return;
+  const { o, k } = gtPath(t.dataset.gt);
+  const v = ['gia', 'thitGia'].includes(k) ? parseMoney(t.value) : ['sl', 'dm', 'kg', 'me', 'thitKg'].includes(k) ? num(t.value) : t.value;
+  if (o[k] === v) return;
+  o[k] = v;
+  if (k === 'thitGia' && o.thitTam) { delete o.thitTam; const w = t.closest('.card').querySelector('[id^="gtTam-"]'); if (w) w.remove(); }
+  if (!S.gtDirty) { S.gtDirty = true; showSaveBar('Lưu bảng giá thành', saveGt); }
+  gtCalc();
+}
+// Thêm / xóa dòng trong 1 danh sách của bảng giá thành rồi vẽ lại (giữ vị trí cuộn)
+function gtEditList(path, fn) {
+  if (!S.gt) return;
+  const ks = path.split('.'), last = ks.pop();
+  const o = ks.reduce((x, k) => x[/^\d+$/.test(k) ? +k : k], S.gt);
+  if (!Array.isArray(o[last])) o[last] = [];
+  fn(o[last]);
+  S.gtDirty = true;
+  const y = main().scrollTop; renderGiaThanh(); main().scrollTop = y;
+}
+async function saveGt() {
+  S.master.settings = await api('saveSettings', { settings: { giaThanh: JSON.stringify(S.gt) } });
+  LS.set('master', JSON.stringify(S.master));
+  S.gtDirty = false; hideSaveBar(); toast('Đã lưu bảng giá thành');
+}
+async function gtApply(btn) {
+  const G = S.gt, L = gtLinks(G), tuNgay = $('#gtTuNgay').value;
+  if (L.dup.length) return toast('Mỗi sản phẩm chỉ liên kết ở 1 công thức', true);
+  const items = L.list.filter(x => x.moi > 0);
+  if (!items.length) return toast('Chưa có sản phẩm liên kết', true);
+  if (!confirm(`Cập nhật giá nhập${tuNgay ? ` từ ngày ${dmy(tuNgay)}` : ' (chỉ đơn mới)'}:\n\n${items.map(x => `• ${x.ten}: ${money(x.cu)} → ${money(x.moi)}`).join('\n')}`
+    + (tuNgay ? '\n\nCác đơn từ ngày này được tính lại giá nhập (lợi nhuận).' : ''))) return;
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  const luc = `${todayStr()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  const G2 = clone(G);
+  G2.lichSu = (G2.lichSu || []).concat([{ luc, tuNgay, items: items.map(x => ({ spId: x.spId, ten: x.ten, cu: x.cu, moi: x.moi })) }]).slice(-20);
+  btn.disabled = true;
+  try {
+    const r = await apiSave('apDungGiaNhap', { items: items.map(x => ({ spId: x.spId, giaNhap: x.moi })), tuNgay, giaThanh: JSON.stringify(G2) }, { master: true });
+    S.gt = null; S.gtDirty = false; hideSaveBar(); S.day = null; S.rep.key = ''; S.hist = {};
+    renderGiaThanh();
+    alert('Đã cập nhật giá nhập:\n' + (r || []).map(x => `• ${x.ten}: ${money(x.cu)} → ${money(x.moi)}${x.dong ? ` (sửa ${x.dong} dòng đơn)` : ''}`).join('\n'));
+  } catch (e) { btn.disabled = false; toast(e.message, true); }
+}
+
 /* =================== TAB DANH MỤC =================== */
 function renderDanhMuc() {
   const segs = [['sp', 'Sản phẩm'], ['kh', 'Khách hàng'], ['cd', 'CP cố định'], ['st', 'Cài đặt']];
   let h = `<div class="seg">${segs.map(([k, l]) => `<button class="${S.dm === k ? 'on' : ''}" data-act="dm" data-k="${k}">${l}</button>`).join('')}</div>`;
   if (S.dm === 'sp') {
-    h += `<button class="btn full" style="margin-bottom:12px" data-act="editProduct" data-id="">＋ Thêm sản phẩm</button>`;
+    h += `<div class="btn-row" style="margin-bottom:12px"><button class="btn" data-act="editProduct" data-id="">＋ Thêm sản phẩm</button>
+      <button class="btn ghost" data-act="goTo" data-tab="giathanh">🧮 Tính giá thành</button></div>`;
     activeProducts().forEach(p => {
       const ton = num(p.tonHienTai);
       h += `<div class="li" data-act="editProduct" data-id="${esc(p.id)}"><div class="mid"><b>${esc(p.ten)} <span class="muted" style="font-weight:500">· ${esc(p.donVi)}</span>${truthy(p.anCot) ? ' <span class="badge">Ẩn cột</span>' : ''}</b>
@@ -2318,6 +2509,8 @@ function renderDanhMuc() {
       <div class="card"><div class="card-h">🌐 Khách đặt hàng online</div>
       <p class="hint" style="margin-top:0">Link chung cho khách mới: khách tự nhập tên, SĐT, địa chỉ và thấy giá chung. Nếu SĐT trùng khách cũ thì đơn tự gắn vào khách đó (tính giá riêng, hộ mặc định).<br>Khách quen: mở khách hàng › <b>Gửi link đặt hàng riêng</b>.</p>
       <button class="btn blue full" data-act="pubLink">🔗 Gửi link đặt hàng chung</button>
+      <label class="lbl">Giờ chốt đơn online (khách đặt từ giờ này trở đi → đơn vào bảng ngày hôm sau; 0 = tắt)</label>
+      <input class="inp" inputmode="decimal" id="stGioChot" value="${esc(st.gioChotDon == null ? '11' : st.gioChotDon)}" placeholder="11">
       <p class="hint">Đơn khách gửi vào bảng đơn ngay, có dấu 🌐. Bấm ⟳ để tải đơn mới. Khách tự sửa / hủy được cho tới khi đơn bị chốt 🔒 (tự chốt khi bạn sửa đơn, in hóa đơn hoặc ghi đã thu). Khách mới chưa có hộ → đơn báo "chưa chọn hộ", chạm tên khách › Sửa đơn để chọn.</p></div>
       <div class="card"><div class="card-h">📒 Công nợ</div>
       <label class="lbl">Tính công nợ từ ngày (đơn trước ngày này coi như đã thu đủ)</label><input class="inp" type="date" id="stNoBd" value="${esc(st.ngayBatDauNo || '')}">
@@ -2351,7 +2544,8 @@ function settingsForm() {
     mucChiCaNhan: $('#stCn').value.split('\n').map(s => s.trim()).filter(Boolean),
     baoEmail: $('#stMail').checked ? '1' : '0', emailBaoDon: $('#stMailTo').value.trim(),
     telegramToken: $('#stTgTok').value.trim(), telegramChatId: $('#stTgId').value.trim(),
-    ngayBatDauNo: $('#stNoBd').value || settings().ngayBatDauNo || '', soThangMo: $('#stThangMo').value };
+    ngayBatDauNo: $('#stNoBd').value || settings().ngayBatDauNo || '', soThangMo: $('#stThangMo').value,
+    gioChotDon: $('#stGioChot').value.trim() === '' ? '11' : String(num($('#stGioChot').value)) };
 }
 // Dòng mô tả mốc chốt sổ hiện tại (máy chủ tự tính, lưu trong CaiDat.chotSo)
 function chotSoText(st) {
@@ -2388,6 +2582,11 @@ function openProductForm(id) {
     <label class="lbl">Tên trên hóa đơn</label><input class="inp" id="pHd" value="${esc(p ? p.tenHoaDon : '')}" placeholder="VD: Phi lê (thịt né)">
     <div class="row2"><div><label class="lbl">Giá nhập</label><input class="inp money" inputmode="numeric" id="pGn" value="${moneyIn(p ? p.giaNhap : 0)}"></div>
     <div><label class="lbl">Giá bán</label><input class="inp money" inputmode="numeric" id="pGb" value="${moneyIn(p ? p.giaBan : 0)}"></div></div>
+    ${p ? `<div id="pGiaBox" class="hidden" style="background:#fff8e6;border:1px solid #f1d18a;border-radius:10px;padding:8px 10px;margin-top:8px">
+      <label class="lbl" style="margin-top:0">📅 Giá mới áp dụng từ ngày</label><input class="inp" type="date" id="pTuNgay" value="${esc(todayStr())}">
+      <p class="hint" style="margin:6px 0 0">Các đơn từ ngày này trở đi được tính lại <b>giá nhập</b> → lợi nhuận đúng theo giá mới. Để trống = chỉ áp dụng cho đơn tạo mới.</p>
+      <label class="switch" id="pGbSw" style="margin-top:4px"><span>Đổi luôn <b>giá bán</b> trong các đơn đã lên từ ngày này<br><small class="muted">Chỉ đơn dùng giá chung cũ, chưa chốt 🔒 (chưa in hóa đơn / chưa thu tiền); khách có giá riêng giữ nguyên. Tổng tiền đơn tự tính lại.</small></span><input type="checkbox" id="pDoiGb" checked></label>
+      <div class="hint" id="pGiaGoc" data-gn="${num(p.giaNhap)}" data-gb="${num(p.giaBan)}"></div></div>` : ''}
     <div class="row2"><div><label class="lbl">Thứ tự cột</label><input class="inp" inputmode="numeric" id="pTt" value="${p ? esc(p.thuTu) : ''}" placeholder="tự động"></div>
     <div><label class="lbl">Trọng lượng (kg / 1 đơn vị)</label><input class="inp" inputmode="decimal" id="pKg" value="${p && p.trongLuong !== '' && p.trongLuong != null ? esc(p.trongLuong) : ''}" placeholder="tự động: ${fq0(unitKg(p || { donVi: 'kg' }))}"></div></div>
     <label class="switch"><span>Ẩn cột này khỏi bảng đơn<br><small class="muted">Vẫn bán được khi tạo đơn; cột tự hiện lại vào ngày có đơn bán SP này</small></span><input type="checkbox" id="pAnCot" ${p && truthy(p.anCot) ? 'checked' : ''}></label>
@@ -2403,11 +2602,28 @@ async function saveProductForm(id, btn) {
     giaNhap: parseMoney($('#pGn').value), giaBan: parseMoney($('#pGb').value), thuTu: $('#pTt').value.trim(),
     anCot: $('#pAnCot').checked, trongLuong: $('#pKg').value.trim().replace(',', '.') };
   if (!product.ten) return toast('Chưa nhập tên sản phẩm', true);
+  // (v2.22) Đổi giá có chọn ngày áp dụng
+  const doiGn = p && num(p.giaNhap) !== product.giaNhap, doiGb = p && num(p.giaBan) !== product.giaBan;
+  if (doiGn || doiGb) {
+    product.tuNgay = ($('#pTuNgay') || {}).value || '';
+    product.doiGiaBanDon = !!($('#pDoiGb') && $('#pDoiGb').checked);
+    if (product.tuNgay && !confirm(`Áp dụng giá mới từ ngày ${dmy(product.tuNgay)}?\n`
+      + (doiGn ? `\n• Giá nhập ${money(p.giaNhap)} → ${money(product.giaNhap)}: tính lại cho mọi đơn từ ngày này.` : '')
+      + (doiGb ? `\n• Giá bán ${money(p.giaBan)} → ${money(product.giaBan)}: ${product.doiGiaBanDon ? 'đổi trong các đơn giá chung, chưa chốt từ ngày này.' : 'chỉ đơn mới.'}` : ''))) return;
+  }
   const req = { product };
   btn.disabled = true;
   try {
-    await apiSave('saveProduct', req, { master: true }); S.day = null; closeSheet(); renderDanhMuc(); toast('Đã lưu sản phẩm');
+    const r = await apiSave('saveProduct', req, { master: true }); S.day = null; S.rep.key = ''; S.hist = {}; closeSheet(); renderDanhMuc();
+    if (r && r.doiGia) alert('Đã lưu sản phẩm.\n' + r.doiGia.ghiChu); else toast('Đã lưu sản phẩm');
   } catch (e) { toast(e.message, true); btn.disabled = false; }
+}
+// Hiện ô "áp dụng từ ngày" khi giá nhập / giá bán bị sửa
+function prodGiaDoi() {
+  const g = $('#pGiaGoc'), box = $('#pGiaBox'); if (!g || !box) return;
+  const doiGn = parseMoney($('#pGn').value) !== num(g.dataset.gn), doiGb = parseMoney($('#pGb').value) !== num(g.dataset.gb);
+  box.classList.toggle('hidden', !(doiGn || doiGb));
+  $('#pGbSw').classList.toggle('hidden', !doiGb);
 }
 
 /* ---- Form khách hàng ---- */
@@ -2491,7 +2707,12 @@ const ACT = {
     const e = clone(r); delete e.nguon; delete e.ten;
     openCNForm(e);
   },
-  goTo: el => { if (el.dataset.tab === 'tet') S.tetMua = null; go(el.dataset.tab, el.dataset.dm, el.dataset.no === '1'); },
+  goTo: el => { if (el.dataset.tab === 'tet') S.tetMua = null; if (el.dataset.tab === 'giathanh' && !S.gtDirty) S.gt = null; go(el.dataset.tab, el.dataset.dm, el.dataset.no === '1'); },
+  gtAdd: el => gtEditList(el.dataset.p, arr => arr.push(el.dataset.p === 'nl' ? { ten: '', dvt: 'kg', gia: 0, sl: 1, dm: 0 }
+    : el.dataset.p === 'ct' ? { ten: 'Công thức mới', thitTen: '', thitKg: 20, thitGia: 0, me: 1, ra: [{ ten: '', kg: 0, spId: '' }], phu: [] }
+    : /\.ra$/.test(el.dataset.p) ? { ten: '', kg: 0, spId: '' } : { ten: '', kg: 0, gia: 0 })),
+  gtDel: el => { if (el.dataset.p === 'ct' && !confirm('Xóa công thức này?')) return; gtEditList(el.dataset.p, arr => arr.splice(+el.dataset.i, 1)); },
+  gtApply: el => gtApply(el),
   tetCfg: () => openTetCfg(),
   tetCfgSave: () => run(saveTetCfg),
   tetNewMua: () => openTetNewMua(),
@@ -2731,6 +2952,8 @@ document.addEventListener('input', e => {
   if (ds.tq !== undefined && S.tf) { S.tf.items[ds.tq] = num(t.value); const r = t.closest('.tq'); if (r) r.classList.toggle('has', num(t.value) > 0); tetChiaRefresh(); return; }
   if (ds.tc !== undefined && S.tf) { const [i, sp] = ds.tc.split('|'); S.tf.chia[+i][sp] = num(t.value); t.classList.toggle('has', num(t.value) > 0); tetChiaSums(); return; }
   if (t.id === 'dmSearch') { S.custFilter = t.value; $('#dmList').innerHTML = customerListHtml(); return; }
+  if (ds.gt !== undefined && t.tagName !== 'SELECT') { gtInput(t); return; }
+  if (t.id === 'pGn' || t.id === 'pGb') { prodGiaDoi(); return; }
 });
 
 document.addEventListener('change', e => {
@@ -2741,6 +2964,16 @@ document.addEventListener('change', e => {
     run(async () => { setBusy(1); try { S.cnForm.photo = await resizeImage(file); } finally { setBusy(-1); } renderCNPhoto(); });
   }
   if (e.target.id === 'fNgay' && S.form) { S.form.ngay = e.target.value; refreshOrderCalc(); }
+  if (e.target.id === 'tetOnl') {
+    const on = e.target.checked;
+    run(async () => {
+      try { S.master.settings = await api('saveSettings', { settings: { tetOnline: on ? '1' : '0' } }); LS.set('master', JSON.stringify(S.master)); }
+      catch (err) { e.target.checked = !on; throw err; }
+      toast(on ? 'Đã BẬT đặt Tết online – khách mở link sẽ thấy nút đặt Tết' : 'Đã TẮT đặt Tết online');
+      if (S.tab === 'tet') renderTet();
+    });
+  }
+  if (e.target.dataset && e.target.dataset.gt !== undefined) gtInput(e.target);
 });
 
 // Chọn sẵn nội dung ô số khi chạm vào để gõ đè nhanh

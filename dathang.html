@@ -81,6 +81,10 @@ tr.no td{color:var(--red);font-weight:700}
 #phieuBox img{margin-top:8px}
 .zl{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px;height:44px}
 tr.pay-all td{color:var(--red);font-size:19px;border-top:2px solid var(--ink)}
+.reo{border-color:#9fd8b8;background:#f4fbf7}
+.btn.tet{background:#c81e1e;height:auto;min-height:50px;padding:10px 14px;line-height:1.3}
+.tetc{border-color:#f3b4ae;background:#fff7f6}
+.tetc h2{color:#c81e1e}
 </style>
 </head>
 <body>
@@ -100,7 +104,13 @@ const r3 = n => Math.round(n * 1000) / 1000;
 const THU = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const dmy = s => { const [y, m, d] = String(s).split('-').map(Number); const t = new Date(y, m - 1, d); return `${THU[t.getDay()]}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`; };
 const LS = { get: k => { try { return localStorage.getItem('dh_' + k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem('dh_' + k, v); } catch (e) {} } };
-let M = null; const qty = {};
+let M = null;
+// Số lượng đang nhập: QN = đơn thường, QT = đơn Tết; qty trỏ vào bộ đang dùng
+const QN = {}, QT = {};
+let qty = QN, TET = false;
+// (v2.22) Đơn gần nhất đã gửi trên máy này -> nút "Đặt lại giống đơn trước" sau 48 giờ
+const LASTKEY = 'last_' + (TOKEN || 'chung'), GIO_DAT_LAI = 48;
+const lastLocal = () => { try { const v = JSON.parse(LS.get(LASTKEY) || 'null'); return v && v.t && Array.isArray(v.items) ? v : null; } catch (e) { return null; } };
 // Mã QR chuyển khoản theo hộ kinh doanh (ảnh nằm cùng thư mục trên GitHub). x,y,w,h = vùng cắt lấy thẻ QR.
 const QR_LN = { src: 'QRLN.jpg', x: 92, y: 150, w: 408, h: 592 };
 const QR = { LN: QR_LN, TM: QR_LN, KD: { src: 'QRKD.jpg', x: 115, y: 288, w: 697, h: 870 } };
@@ -204,13 +214,18 @@ function thungXop() {
   const b = B.find(x => per <= x[0]) || B[B.length - 1];
   return { sl: n, gia: b[1] };
 }
-function phiShip() { return (M.customer && tienHang()) ? num(M.customer.phiShip) : 0; }
-function phiXe() { return (M.customer && tienHang()) ? num(M.customer.phiXe) : 0; }
-function total() { const tx = thungXop(); return tienHang() + tx.sl * tx.gia + phiShip() + phiXe(); }
+function phiShip() { return (M.customer && tienHang() && !TET) ? num(M.customer.phiShip) : 0; }
+function phiXe() { return (M.customer && tienHang() && !TET) ? num(M.customer.phiXe) : 0; }
+function total() { if (TET) return tienHang(); const tx = thungXop(); return tienHang() + tx.sl * tx.gia + phiShip() + phiXe(); }
 function updTotal() {
   $('#tot').textContent = money(total()) + ' đ';
   const box = $('#sum');
-  if (box) {
+  if (box && TET) {
+    const kg = tongKg();
+    box.innerHTML = tienHang() ? `<table><tr class="tot"><td>Tiền hàng tạm tính${kg ? ` <span class="hint">(~${String(kg).replace('.', ',')} kg)</span>` : ''}</td><td>${money(tienHang())} đ</td></tr></table>
+      <p class="hint" style="margin:6px 0 0">Phí ship / thùng xốp (nếu có) tính theo từng lần giao khi cửa hàng chia ngày.</p>`
+      : '<p class="hint" style="margin:0">Nhập số lượng để xem tiền hàng.</p>';
+  } else if (box) {
     const tx = thungXop(), kg = tongKg();
     box.innerHTML = tienHang() ? `<table>
       <tr><td>Tiền hàng${kg ? ` <span class="hint">(~${String(kg).replace('.', ',')} kg)</span>` : ''}</td><td>${money(tienHang())}</td></tr>
@@ -260,21 +275,55 @@ function startEdit(o) {
   window.scrollTo(0, 0);
 }
 
+// Nút "Đặt lại giống đơn trước": đơn gần nhất đã qua 48 giờ (máy này nhớ đơn; link riêng hỏi thêm máy chủ)
+function datLaiHtml() {
+  if (EDIT || TET || Object.keys(QN).some(k => num(QN[k]) > 0)) return '';
+  const L = lastLocal();
+  let ok = false, ngay = '';
+  if (L) { ok = Date.now() - L.t >= GIO_DAT_LAI * 36e5; ngay = L.ngay || ''; }
+  else if (M.donTruoc) { ok = M.donTruoc.gio >= GIO_DAT_LAI; ngay = M.donTruoc.ngay; }
+  if (!ok) return '';
+  const pm = {}; M.products.forEach(p => pm[p.id] = p);
+  const mon = L ? L.items.filter(it => pm[it.spId]).map(it => `${esc(pm[it.spId].ten)}: ${fq(it.soLuong)} ${esc(pm[it.spId].donVi)}`).join(' · ') : '';
+  return `<div class="card reo"><button class="btn full" id="datLai">🔁 Đặt lại giống đơn trước</button>
+    <div class="hint" style="margin-top:6px">${ngay ? `Đơn ngày ${ddmm(ngay)}` : 'Đơn gần nhất'}${mon ? ': ' + mon : ''}. Bấm để tự điền số lượng, kiểm tra rồi bấm <b>Gửi đơn</b>.</div></div>`;
+}
+function fillQty(items) {
+  Object.keys(QN).forEach(k => delete QN[k]);
+  const ids = new Set(M.products.map(p => p.id));
+  let n = 0;
+  (items || []).forEach(it => { if (ids.has(it.spId) && num(it.soLuong) > 0) { QN[it.spId] = r3(num(it.soLuong)); n++; } });
+  return n;
+}
+function tetBtnHtml() {
+  if (!M.tet || EDIT || TET) return '';
+  return `<div class="card"><button class="btn tet full" id="tetOpen">🧧 Đặt số lượng bán Tết thì bấm vào đây và nhập số lượng</button></div>`;
+}
+function tetHeadHtml() {
+  const t = M.tet, den = addD(t.tu, t.soNgay - 1), co = t.items && Object.keys(t.items).some(k => num(t.items[k]) > 0);
+  return `<div class="card tetc"><h2>🧧 Đặt hàng Tết ${esc(t.mua)}</h2>
+    <div class="hint">Giao từ <b>${t.amDau}–${t.amDau + t.soNgay - 1} Tết</b> (${ddmm(t.tu)} – ${ddmm(den)}). Nhập <b>TỔNG số lượng cả mùa Tết</b>, cửa hàng sẽ liên hệ chia ngày giao.</div>
+    ${co ? '<div class="hint" style="margin-top:6px;color:var(--ink)"><b>Bạn đã có đơn Tết – số lượng bên dưới là đơn hiện tại. Sửa rồi bấm "Gửi đơn Tết" để cập nhật.</b></div>' : ''}
+    <button class="btn ghost sm" id="tetBack" style="margin-top:8px">← Quay lại đặt hàng thường</button></div>`;
+}
+const addD = (s, n) => { const [y, m, d] = String(s).split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.toISOString().slice(0, 10); };
+
 function render() {
   const c = M.customer;
   let h = '';
   if (EDIT) h += `<div class="card editing"><b>✏️ Đang sửa đơn ngày ${ddmm(EDIT.ngay)}</b><div class="hint">Đổi số lượng rồi bấm <b>Cập nhật đơn</b>.</div>
       <button class="btn ghost sm" id="stopEdit" style="margin-top:8px">Bỏ sửa</button></div>`;
   if (c) h += `<div class="card hello">Xin chào <b>${esc(c.ten)}</b> 👋<div class="hint">${esc([c.sdt, c.diaChi].filter(Boolean).join(' · '))}</div></div>`;
-  h += congNoHtml() + donCuaToiHtml();
+  if (TET) h += tetHeadHtml();
+  else h += tetBtnHtml() + datLaiHtml() + congNoHtml() + donCuaToiHtml();
   if (!c && !EDIT) h += `<div class="card"><h2>Thông tin người nhận</h2>
       <label class="lbl">Tên *</label><input class="inp" id="ten" value="${esc(LS.get('ten'))}" autocomplete="name">
       <label class="lbl">Số điện thoại *</label><input class="inp" id="sdt" type="tel" value="${esc(LS.get('sdt'))}" autocomplete="tel">
       <label class="lbl">Địa chỉ giao hàng *</label><textarea class="inp" id="dc" rows="2" autocomplete="street-address">${esc(LS.get('dc'))}</textarea></div>`;
-  h += `<div class="card"><h2 style="text-align:center;color:var(--pri-d)">Chọn số lượng rồi bấm gửi đơn</h2>${M.products.map(p => `<div class="prow" data-row="${esc(p.id)}"><div class="pinfo"><div class="pn">${esc(p.ten)}</div><div class="pp">${money(p.gia)} đ / ${esc(p.donVi)}</div></div>
+  h += `<div class="card"><h2 style="text-align:center;color:${TET ? '#c81e1e' : 'var(--pri-d)'}">${TET ? 'Nhập tổng số lượng Tết' : 'Chọn số lượng rồi bấm gửi đơn'}</h2>${M.products.map(p => `<div class="prow" data-row="${esc(p.id)}"><div class="pinfo"><div class="pn">${esc(p.ten)}</div><div class="pp">${money(p.gia)} đ / ${esc(p.donVi)}</div></div>
       <div class="stepper"><button data-d="-1" data-id="${esc(p.id)}">−</button><input inputmode="decimal" data-q="${esc(p.id)}" placeholder="0" value="${qty[p.id] ? String(qty[p.id]).replace('.', ',') : ''}"><button data-d="1" data-id="${esc(p.id)}">+</button></div></div>`).join('')}</div>
-    <div class="card"><div class="nhan"><span>Nhận hàng dự kiến</span><span>${dmy(M.ngayNhan || M.homNay)}</span></div>
-      <p class="hint" style="margin:6px 0 0">Đặt hôm nay – nhận hàng hôm sau. Chủ nhật nghỉ, đơn thứ 7 nhận vào thứ 2.</p>
+    <div class="card">${TET ? '' : `<div class="nhan"><span>Nhận hàng dự kiến</span><span>${dmy(M.ngayNhan || M.homNay)}</span></div>
+      <p class="hint" style="margin:6px 0 0">${M.gioChot > 0 ? `Đặt trước ${fq(M.gioChot)}h trưa: nhận hàng hôm sau. Đặt từ ${fq(M.gioChot)}h trở đi: đơn tính sang ngày hôm sau.` : 'Đặt hôm nay – nhận hàng hôm sau.'} Chủ nhật nghỉ.</p>`}
       <label class="lbl">Ghi chú cho cửa hàng</label><textarea class="inp" id="note" rows="2" placeholder="Vui lòng gọi trực tiếp Zalo: xin cảm ơn..."></textarea>
       <input class="hp" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
       </div>
@@ -282,14 +331,63 @@ function render() {
       ${M.customer ? '' : '<p class="hint">Chưa gồm phí ship / thùng xốp (nếu có) – cửa hàng sẽ báo lại tổng tiền.</p>'}</div>`;
   $('#main').innerHTML = h;
   $('#bar').style.display = '';
-  $('#send').textContent = EDIT ? 'Cập nhật đơn' : 'Gửi đơn';
+  $('#send').textContent = TET ? 'Gửi đơn Tết' : EDIT ? 'Cập nhật đơn' : 'Gửi đơn';
+  $('#totLbl').textContent = TET ? 'Tiền hàng Tết (tạm tính)' : 'Tổng cộng';
   updTotal();
+}
+
+function openTet(on) {
+  TET = !!on; qty = TET ? QT : QN;
+  if (TET && M.tet.items && !Object.keys(QT).length) Object.keys(M.tet.items).forEach(k => { if (num(M.tet.items[k]) > 0) QT[k] = num(M.tet.items[k]); });
+  render(); window.scrollTo(0, 0);
+}
+
+// Gửi đơn Tết -> vào Đơn tổng Tết của cửa hàng
+async function sendTet(req) {
+  const pm = {}; M.products.forEach(p => pm[p.id] = p);
+  const lines = M.products.filter(p => num(QT[p.id]) > 0).map(p => `• ${p.ten}: ${fq(QT[p.id])} ${p.donVi}`).join('\n');
+  if (!confirm(`Gửi đơn Tết ${M.tet.mua}?\n\n${lines}\n\nTiền hàng tạm tính: ${money(total())} đ`)) return;
+  $('#send').disabled = true; $('#busy').textContent = 'Đang gửi đơn Tết…'; $('#busy').classList.add('on');
+  try {
+    const r = await api('pubOrderTet', req);
+    if (!M.customer) { LS.set('ten', req.ten); LS.set('sdt', req.sdt); LS.set('dc', req.diaChi); }
+    if (r.linkRieng) { M.tet.items = {}; r.items.forEach(it => M.tet.items[it.spId] = it.soLuong); }
+    Object.keys(QT).forEach(k => delete QT[k]);
+    $('#bar').style.display = 'none';
+    $('#main').innerHTML = `<div class="card ok"><div class="big">🧧</div><h2>Đã gửi đơn Tết ${esc(r.mua)}!</h2>
+      <div class="thanks">Cảm ơn quý khách: <b>${esc(r.tenKhach)}</b></div>
+      ${r.cong ? '<p class="hint">Số lượng vừa gửi đã được <b>cộng thêm</b> vào đơn Tết trước đó của quý khách.</p>' : ''}
+      <div class="billbox"><table>${r.items.map(it => `<tr><td>${esc((pm[it.spId] || {}).ten || '?')}</td><td>${fq(it.soLuong)} ${esc((pm[it.spId] || {}).donVi || '')}</td></tr>`).join('')}
+        <tr class="tot"><td>Tiền hàng tạm tính</td><td>${money(r.tongHang)} đ</td></tr></table>
+        <p class="hint" style="margin:6px 0 0">Tổng số lượng cả mùa Tết. Cửa hàng sẽ liên hệ chia ngày giao; phí ship / thùng xốp (nếu có) tính theo từng lần giao.</p></div>
+      ${M.zalo ? `<a class="btn ghost full zl" href="https://zalo.me/${esc(M.zalo)}" target="_blank" rel="noopener">💬 Nhắn Zalo cửa hàng</a>` : ''}
+      <button class="btn ghost full" style="margin-top:10px" onclick="location.reload()">Về trang đặt hàng</button></div>`;
+    window.scrollTo(0, 0);
+  } catch (err) { alert(err.message); }
+  finally { $('#send').disabled = false; $('#busy').classList.remove('on'); }
 }
 
 document.addEventListener('click', async e => {
   const ed = e.target.closest('[data-edit]');
   if (ed) { const o = (M.donCuaToi || []).find(x => x.id === ed.dataset.edit); if (o) startEdit(o); return; }
   if (e.target.closest('#stopEdit')) { EDIT = null; Object.keys(qty).forEach(k => delete qty[k]); render(); return; }
+  if (e.target.closest('#tetOpen')) { openTet(true); return; }
+  if (e.target.closest('#tetBack')) { openTet(false); return; }
+  const dl = e.target.closest('#datLai');
+  if (dl) {
+    const L = lastLocal();
+    let items = L ? L.items : null;
+    if (!items) {
+      dl.disabled = true; dl.textContent = 'Đang tải đơn trước…';
+      try { items = (await api('pubDonTruoc', { k: TOKEN })).items; }
+      catch (err) { alert(err.message); dl.disabled = false; dl.textContent = '🔁 Đặt lại giống đơn trước'; return; }
+    }
+    if (!fillQty(items)) { alert('Các sản phẩm của đơn trước hiện không còn bán. Vui lòng chọn lại.'); render(); return; }
+    render();
+    const box = document.querySelector('.prow.has') || $('#sum');
+    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
   const cc = e.target.closest('[data-cancel]');
   if (cc) {
     const o = (M.donCuaToi || []).find(x => x.id === cc.dataset.cancel); if (!o) return;
@@ -322,6 +420,7 @@ $('#send').addEventListener('click', async () => {
     req.ten = $('#ten').value.trim(); req.sdt = $('#sdt').value.trim(); req.diaChi = $('#dc').value.trim();
     if (!req.ten || !req.sdt || !req.diaChi) return alert('Vui lòng nhập đủ Tên, Số điện thoại và Địa chỉ.');
   }
+  if (TET) return sendTet(req);
   const lines = M.products.filter(p => num(qty[p.id]) > 0).map(p => `• ${p.ten}: ${String(qty[p.id]).replace('.', ',')} ${p.donVi}`).join('\n');
   if (!confirm(`${EDIT ? 'Cập nhật đơn thành' : 'Gửi đơn này'}?\n\n${lines}${thungXop().sl ? `\n• Thùng xốp: ${thungXop().sl} thùng` : ''}\n\nTổng cộng: ${money(total())} đ\nNhận hàng dự kiến: ${dmy(M.ngayNhan || M.homNay)}`)) return;
   const sua = !!EDIT;
@@ -334,8 +433,11 @@ $('#send').addEventListener('click', async () => {
       if (!M.customer) { LS.set('ten', req.ten); LS.set('sdt', req.sdt); LS.set('dc', req.diaChi); }
       saveMyOrders([{ id: r.donId, ma: r.maSua }].concat(myOrders().filter(x => x.id !== r.donId)));
     }
+    // Nhớ đơn gần nhất (cho nút "Đặt lại giống đơn trước"); sửa đơn thì giữ thời điểm đặt ban đầu
+    const L0 = lastLocal();
+    LS.set(LASTKEY, JSON.stringify({ t: sua && L0 ? L0.t : Date.now(), ngay: r.ngay, items: r.items }));
     // Cập nhật danh sách "Đơn bạn đã đặt" trên máy
-    const mine = { id: r.donId, ma: r.maSua, ngay: r.ngay, ghiChu: r.ghiChu, tongTien: r.tong, chot: false, items: r.items };
+    const mine ={ id: r.donId, ma: r.maSua, ngay: r.ngay, ghiChu: r.ghiChu, tongTien: r.tong, chot: false, items: r.items };
     M.donCuaToi = [mine].concat((M.donCuaToi || []).filter(x => x.id !== r.donId));
     EDIT = null;
     $('#bar').style.display = 'none';
