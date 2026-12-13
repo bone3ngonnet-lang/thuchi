@@ -1067,7 +1067,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.22';
+const APP_VERSION = '2.23';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1313,8 +1313,6 @@ let invCanvas = null, invName = '';
 async function showInvoice(id, oSan) {
   const o = oSan || S.day.orders.find(x => x.id === id); if (!o) return;
   const [qr, debt] = await Promise.all([loadQR(o.hoKD), invoiceDebt(o)]);
-  // In hóa đơn đơn online -> tự chốt (khách hết tự sửa)
-  if (o.nguon === 'web' && !o.chot) run(async () => { o.chot = await api('chotDon', { id: o.id }); if (S.tab === 'don') renderDon(); });
   invCanvas = drawInvoice(o, qr, debt);
   invName = `HoaDon_${norm(o.tenKhach).replace(/[^a-z0-9]+/g, '_')}_${o.ngay}.png`;
   openSheet(`<div class="sheet-head"><h3>Hóa đơn · ${esc(o.tenKhach)}</h3><button class="x" data-act="closeSheet">✕</button></div>
@@ -2511,7 +2509,7 @@ function renderDanhMuc() {
       <button class="btn blue full" data-act="pubLink">🔗 Gửi link đặt hàng chung</button>
       <label class="lbl">Giờ chốt đơn online (khách đặt từ giờ này trở đi → đơn vào bảng ngày hôm sau; 0 = tắt)</label>
       <input class="inp" inputmode="decimal" id="stGioChot" value="${esc(st.gioChotDon == null ? '11' : st.gioChotDon)}" placeholder="11">
-      <p class="hint">Đơn khách gửi vào bảng đơn ngay, có dấu 🌐. Bấm ⟳ để tải đơn mới. Khách tự sửa / hủy được cho tới khi đơn bị chốt 🔒 (tự chốt khi bạn sửa đơn, in hóa đơn hoặc ghi đã thu). Khách mới chưa có hộ → đơn báo "chưa chọn hộ", chạm tên khách › Sửa đơn để chọn.</p></div>
+      <p class="hint">Đơn khách gửi vào bảng đơn ngay, có dấu 🌐. Bấm ⟳ để tải đơn mới. Khách tự sửa / hủy được cho tới khi đơn bị chốt 🔒 (chỉ khi bạn bấm "🔒 Chốt đơn" trong menu đơn). Khách mới chưa có hộ → đơn báo "chưa chọn hộ", chạm tên khách › Sửa đơn để chọn.</p></div>
       <div class="card"><div class="card-h">📒 Công nợ</div>
       <label class="lbl">Tính công nợ từ ngày (đơn trước ngày này coi như đã thu đủ)</label><input class="inp" type="date" id="stNoBd" value="${esc(st.ngayBatDauNo || '')}">
       <p class="hint">Khách đang nợ từ trước: mở khách hàng › <b>📒 Công nợ</b> › <b>Thêm nợ cũ</b> (ghi ngày từng đơn nợ). Thu tiền: chạm tên khách trên bảng đơn › <b>Đã thu đủ</b>, hoặc <b>📒 Công nợ khách</b> › Thu nợ (trả gộp nhiều đơn).</p></div>
