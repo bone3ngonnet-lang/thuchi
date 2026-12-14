@@ -1067,7 +1067,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.23';
+const APP_VERSION = '2.24';
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -2657,6 +2657,15 @@ function openCustomerForm(id, preset) {
       <p class="hint">Chỉ điền SP nào khách được giá khác. Để trống = dùng giá chung. Tự áp khi tạo đơn và trên link đặt hàng riêng.</p>
       ${activeProducts().map(p => `<div class="kv"><span>${esc(p.ten)} <small class="muted">${esc(p.donVi)}</small></span><input class="money" inputmode="numeric" data-gr="${esc(p.id)}" value="${moneyIn(gr[p.id])}" placeholder="${money(p.giaBan)}"></div>`).join('')}
     </details>
+    ${id ? (() => {
+      const dg = String(c.datGiup || '').split(/[,;\s]+/).filter(Boolean);
+      const ds = S.master.customers.filter(x => x.id !== id).sort((a, b) => String(a.ten).localeCompare(String(b.ten), 'vi'));
+      return `<details class="card" style="margin-top:12px;padding:10px 12px" ${dg.length ? 'open' : ''}><summary style="font-weight:700">👥 Đặt giúp khách khác ${dg.length ? `(${dg.length} khách)` : '(không)'}</summary>
+        <p class="hint">Tick khách mà <b>${esc(c.ten)}</b> được đặt hàng giúp. Khi mở link riêng, khách này chọn được đặt cho mình hoặc cho khách đã tick (đơn tính giá, ship, công nợ theo khách được đặt giúp).</p>
+        <input class="inp" id="cDgTim" placeholder="🔍 Tìm khách…" style="margin-bottom:6px">
+        <div id="cDgList" style="max-height:240px;overflow:auto">${ds.map(x => `<label class="kv" data-dgten="${esc(String(x.ten).toLowerCase())}" style="cursor:pointer"><span>${esc(x.ten)} <small class="muted">${esc(x.sdt || '')}</small></span><input type="checkbox" data-dg="${esc(x.id)}" ${dg.includes(x.id) ? 'checked' : ''}></label>`).join('')}</div>
+      </details>`;
+    })() : ''}
     ${id ? `<button class="btn blue full" style="margin-top:12px" data-act="custLink" data-id="${esc(id)}">🔗 Gửi link đặt hàng riêng cho khách</button>
       <p class="hint">Khách mở link thấy đúng tên & giá riêng, bấm Gửi là đơn vào bảng ngay (hộ ${esc(c.hoKD || 'chưa chọn')}).</p>` : ''}
   </div>
@@ -2669,6 +2678,7 @@ async function saveCustomerForm(id, btn) {
     kieuThungXop: $('#cKtx').value,
     guiXe: $('#cGx').checked, nhaXe: $('#cNx').value.trim(), sdtNhaXe: $('#cNxSdt').value.trim(), viTriXe: $('#cVt').value.trim(), diemGiao: $('#cDg').value.trim(),
     hoKD: (document.querySelector('#sheet .hokd-pick button.on') || { dataset: {} }).dataset.k || '',
+    ...(document.querySelector('#sheet [data-dg]') ? { datGiup: [...document.querySelectorAll('#sheet [data-dg]:checked')].map(i => i.dataset.dg).join(',') } : {}),
     giaRieng: (() => { const o = grOf(S.master.customers.find(x => x.id === id)); document.querySelectorAll('#sheet [data-gr]').forEach(i => delete o[i.dataset.gr]); document.querySelectorAll('#sheet [data-gr]').forEach(i => { const g = parseMoney(i.value); if (g > 0) o[i.dataset.gr] = g; }); return o; })() };
   if (!customer.ten) return toast('Chưa nhập tên khách hàng', true);
   btn.disabled = true;
@@ -2929,6 +2939,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('input', e => {
   const t = e.target, ds = t.dataset;
+  if (t.id === 'cDgTim') { const q = t.value.trim().toLowerCase(); document.querySelectorAll('#cDgList [data-dgten]').forEach(r => r.style.display = !q || r.dataset.dgten.includes(q) ? '' : 'none'); return; }
   if (t.classList.contains('money')) { const d = t.value.replace(/[^\d]/g, ''); t.value = d ? Number(d).toLocaleString('vi-VN') : ''; }
   if (ds.nhap !== undefined) { const [hk, sp] = ds.nhap.split('|'); (S.nhapDraft[hk] = S.nhapDraft[hk] || {})[sp] = num(t.value); S.nhapDirty = true; updateFooter(); showSaveBar('Lưu nhập kho', saveNhap); return; }
   if (ds.sl !== undefined && S.form) { const v = num(t.value); if (ds.sl === '__tx') { S.form.slThungXop = v; S.form.txManual = true; } else S.form.items[ds.sl].sl = v; refreshOrderCalc(); return; }
