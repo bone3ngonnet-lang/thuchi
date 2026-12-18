@@ -1140,7 +1140,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.26';
+const APP_VERSION = '2.27';
 
 /* ---- (v2.25) Màu tuyến giao: tô cùng màu cho các đơn đi cùng hướng ---- */
 const TUYEN = [
@@ -1613,12 +1613,10 @@ async function shareRoute() {
     links.forEach(l => L.push((links.length > 1 ? `Điểm ${l.from}–${l.to}: ` : '') + l.url));
     L.push('');
   }
-  let tong = 0;
   view.forEach((x, k) => {
     const s = x.s;
     s.orders.forEach((y, j) => {
       const o = y.o, c = y.c || {};
-      tong += num(o.tongTien);
       const thu = o.tinhNo ? (num(o.conNo) <= 0 ? ' (đã thu)' : num(o.conNo) < num(o.tongTien) ? ` (còn thu ${money(o.conNo)} đ)` : '') : '';
       L.push(`${j === 0 ? (k + 1) + '.' : '  +'} ${o.tenKhach}${c.sdt ? ' – ☎ ' + c.sdt : ''}`);
       if (j === 0) {
@@ -1629,8 +1627,7 @@ async function shareRoute() {
     });
     L.push('');
   });
-  L.push(`💵 TỔNG CỘNG ${ten}: ${money(tong)} đ`);
-  const text = L.join('\n');
+  const text = L.join('\n').trim(); // (v2.27) bỏ dòng tổng cộng tuyến – chỉ ghi tiền từng đơn
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text); toast('Đã copy – mở Zalo và dán vào tin nhắn'); }
   catch (e) { prompt('Copy nội dung này gửi qua Zalo:', text); }
