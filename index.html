@@ -1140,7 +1140,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.25';
+const APP_VERSION = '2.26';
 
 /* ---- (v2.25) Màu tuyến giao: tô cùng màu cho các đơn đi cùng hướng ---- */
 const TUYEN = [
@@ -1580,17 +1580,60 @@ function renderLoTrinh() {
   });
   if (valid.length) {
     // Google Maps giữ ĐÚNG thứ tự các điểm trong link (không tự đảo), nên thứ tự trong app = thứ tự đi
-    const pts = valid.map(x => x.s.addr), links = [];
-    for (let i = 0; i < pts.length; i += 9) {
-      const start = i === 0 ? origin : pts[i - 1];
-      const seg = pts.slice(i, i + 9);
-      links.push({ url: 'https://www.google.com/maps/dir/' + [start].concat(seg).map(encodeURIComponent).join('/'), from: i + 1, to: i + seg.length });
-    }
+    const links = routeLinks(valid, origin);
     h += `<div class="card"><div class="card-h">Mở ${esc(tenTuyen)} trên Google Maps</div><div class="maplinks">
-      ${links.map(l => `<a class="btn blue" href="${l.url}" target="_blank" rel="noopener"${cur ? ` style="background:${cur.c}"` : ''}>🗺 ${cur ? 'Tuyến ' + esc(cur.ten) + ' · ' : ''}Điểm ${l.from}${l.to > l.from ? '–' + l.to : ''}</a>`).join('')}</div>
+      ${links.map(l => `<a class="btn blue" href="${l.url}" target="_blank" rel="noopener"${cur ? ` style="background:${cur.c}"` : ''}>🗺 ${cur ? 'Tuyến ' + esc(cur.ten) + ' · ' : ''}Điểm ${l.from}${l.to > l.from ? '–' + l.to : ''}</a>`).join('')}
+      <button class="btn" data-act="shareRoute">📤 Gửi ${esc(tenTuyen)} qua Zalo</button></div>
       <p class="hint">Google Maps chỉ chỉ đường qua các điểm của ${esc(tenTuyen)}, theo đúng thứ tự trên. Tối đa ~9 điểm mỗi lần, tuyến dài sẽ chia thành nhiều đoạn.</p></div>`;
   }
   main().innerHTML = h;
+}
+
+// Link Google Maps theo đúng thứ tự, mỗi link tối đa 9 điểm
+function routeLinks(valid, origin) {
+  const pts = valid.map(x => x.s.addr), links = [];
+  for (let i = 0; i < pts.length; i += 9) {
+    const start = i === 0 ? origin : pts[i - 1];
+    const seg = pts.slice(i, i + 9);
+    links.push({ url: 'https://www.google.com/maps/dir/' + [start].concat(seg).map(encodeURIComponent).join('/'), from: i + 1, to: i + seg.length });
+  }
+  return links;
+}
+
+// (v2.26) Gửi tuyến đang xem qua Zalo: link Google Maps + từng điểm (tên, SĐT, địa chỉ, tổng tiền đơn)
+async function shareRoute() {
+  const sel = S.routeMau, cur = tuyenOf(sel), view = routeView();
+  if (!view.length) return toast('Tuyến này chưa có đơn', true);
+  const origin = settings().diaChiXuatPhat, links = routeLinks(view.filter(x => x.s.addr), origin);
+  const ten = cur ? 'TUYẾN ' + cur.ten.toUpperCase() : sel === '_none' ? 'ĐƠN CHƯA TÔ MÀU' : 'TẤT CẢ ĐƠN';
+  const nDon = view.reduce((n, x) => n + x.s.orders.length, 0);
+  const L = [`🚚 ${ten} – ${dmy(S.date)} (${view.length} điểm, ${nDon} đơn)`, ''];
+  if (links.length) {
+    L.push('🗺 Bản đồ chỉ đường:');
+    links.forEach(l => L.push((links.length > 1 ? `Điểm ${l.from}–${l.to}: ` : '') + l.url));
+    L.push('');
+  }
+  let tong = 0;
+  view.forEach((x, k) => {
+    const s = x.s;
+    s.orders.forEach((y, j) => {
+      const o = y.o, c = y.c || {};
+      tong += num(o.tongTien);
+      const thu = o.tinhNo ? (num(o.conNo) <= 0 ? ' (đã thu)' : num(o.conNo) < num(o.tongTien) ? ` (còn thu ${money(o.conNo)} đ)` : '') : '';
+      L.push(`${j === 0 ? (k + 1) + '.' : '  +'} ${o.tenKhach}${c.sdt ? ' – ☎ ' + c.sdt : ''}`);
+      if (j === 0) {
+        L.push(`   📍 ${s.addr || 'Chưa có địa chỉ'}`);
+        if (s.guiXe) { const nx = [c.nhaXe, c.sdtNhaXe, c.viTriXe].filter(Boolean).join(' · '); if (nx) L.push(`   🚌 Gửi xe: ${nx}`); }
+      }
+      L.push(`   💰 Tổng: ${money(o.tongTien)} đ${thu}`);
+    });
+    L.push('');
+  });
+  L.push(`💵 TỔNG CỘNG ${ten}: ${money(tong)} đ`);
+  const text = L.join('\n');
+  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Đã copy – mở Zalo và dán vào tin nhắn'); }
+  catch (e) { prompt('Copy nội dung này gửi qua Zalo:', text); }
 }
 
 async function saveRoute() {
@@ -2920,6 +2963,7 @@ const ACT = {
     const t = tuyenOf(el.dataset.k); toast(t ? `Đã xếp ${o.tenKhach} vào tuyến ${t.ten}` : 'Đã bỏ màu tuyến');
   },
   routeMau: el => { S.routeMau = el.dataset.k; renderLoTrinh(); },
+  shareRoute: () => run(shareRoute),
   editOrder: el => openOrderForm(S.day.orders.find(o => o.id === el.dataset.id)),
   invoice: el => showInvoice(el.dataset.id),
   thuDu: el => run(async () => {
