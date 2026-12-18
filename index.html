@@ -244,6 +244,19 @@ textarea.inp{height:auto;min-height:64px;padding:10px 12px;resize:vertical}
 .stop .mv button{width:40px;height:36px;border:0;border-radius:10px;background:var(--bg);font-size:11px}
 .maplinks{display:flex;flex-direction:column;gap:8px}
 .maplinks a{text-decoration:none;display:flex;align-items:center;justify-content:center}
+/* (v2.25) Màu tuyến giao */
+.tuyen-bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.tuyen-bar button{border:1px solid var(--line);background:#fff;border-radius:18px;height:30px;padding:0 10px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:5px;color:var(--ink)}
+.tuyen-bar button.on{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink) inset}
+.tuyen-bar .dot,.dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none;vertical-align:-1px}
+.dot.none{background:#fff;border:1.5px dashed #9aa6b0}
+.paint-box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.paint-box .hint{margin:4px 0 0}
+.sw-row{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.sw-row button{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);font-size:14px;color:#fff;font-weight:800}
+.sw-row button.on{box-shadow:0 0 0 2.5px var(--ink)}
+.sw-row button.none{background:#fff;color:#9aa6b0;border:1.5px dashed #9aa6b0}
+.board.painting tbody td.c1{outline:1px dashed #b8c3cc;outline-offset:-2px}
 
 /* Chi */
 .kv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f3}
@@ -320,6 +333,15 @@ table.tbl{border-collapse:collapse;width:100%;font-size:10px}
 #busy.on{opacity:1}
 #busy::after{content:"";position:absolute;top:0;left:-40%;width:40%;height:100%;background:var(--pri);animation:bz 1s linear infinite}
 @keyframes bz{to{left:100%}}
+/* (v2.25) Icon đang tải: vòng xoay trên nút vừa bấm + khung nhỏ giữa màn hình phía trên */
+@keyframes spn{to{transform:rotate(360deg)}}
+.ld{pointer-events:none;opacity:.8}
+.ld::before{content:"";display:inline-block;flex:none;width:11px;height:11px;margin-right:6px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spn .7s linear infinite}
+#spin{position:fixed;left:50%;top:calc(var(--sat) + 58px);transform:translateX(-50%);z-index:65;display:flex;align-items:center;gap:8px;
+  background:rgba(20,33,43,.88);color:#fff;padding:7px 14px 7px 10px;border-radius:20px;font-size:11px;font-weight:600;
+  opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+#spin.on{opacity:1;visibility:visible;transition:opacity .15s .25s,visibility 0s .25s}
+#spin i{width:16px;height:16px;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spn .7s linear infinite}
 .skel{height:120px;border-radius:var(--r);background:linear-gradient(90deg,#eceff2,#f6f7f9,#eceff2);background-size:200% 100%;animation:sk 1.2s infinite}
 @keyframes sk{to{background-position:-200% 0}}
 
@@ -388,6 +410,7 @@ table.chia{border-collapse:collapse;width:100%;font-size:10px}
 </head>
 <body>
 <div id="busy"></div>
+<div id="spin"><i></i><span>Đang xử lý…</span></div>
 <div id="toast"></div>
 
 <div id="app" class="hidden">
@@ -483,7 +506,16 @@ const S = {
 
 /* =================== GIAO TIẾP API =================== */
 let busyN = 0;
-function setBusy(d) { busyN = Math.max(0, busyN + d); $('#busy').classList.toggle('on', busyN > 0); }
+// (v2.25) Nút vừa bấm (tapEl) hiện vòng xoay tới khi mọi lượt gọi máy chủ xong; thêm khung "Đang xử lý…" phía trên
+let tapEl = null, tapT = 0;
+const busyEls = new Set();
+function setBusy(d) {
+  busyN = Math.max(0, busyN + d);
+  if (d > 0 && tapEl && Date.now() - tapT < 800 && tapEl.isConnected) { tapEl.classList.add('ld'); busyEls.add(tapEl); tapEl = null; }
+  if (busyN === 0) { busyEls.forEach(b => b.classList.remove('ld')); busyEls.clear(); }
+  $('#busy').classList.toggle('on', busyN > 0);
+  $('#spin').classList.toggle('on', busyN > 0);
+}
 async function api(action, data = {}) { return (await apiRaw(action, data)).data; }
 async function apiRaw(action, data = {}) {
   setBusy(1);
@@ -812,7 +844,8 @@ function renderDon() {
     ${noHo ? `<div class="alert yellow"><b>${noHo} đơn chưa chọn hộ.</b> Chạm vào tên khách → Sửa đơn → chọn LN / KD / TM.</div>` : ''}
     ${ps.some(p => T.tonDau('', p.id)) ? `<div class="alert yellow">Tồn kho chưa chia theo hộ. Bấm <b>📦 Kiểm kho</b> để nhập tồn đầu ngày cho từng hộ.</div>` : ''}
     <div id="thieuBox"></div>
-    <button class="btn ghost full" style="margin-bottom:8px;height:34px" data-act="kiemKho">📦 Kiểm kho – nhập tồn đầu ngày từng hộ</button>`;
+    <button class="btn ghost full" style="margin-bottom:8px;height:34px" data-act="kiemKho">📦 Kiểm kho – nhập tồn đầu ngày từng hộ</button>
+    <div id="paintWrap">${orders.length ? paintBox(orders) : ''}</div>`;
 
   // Nhóm dòng: HKD (tổng) + LN/KD/TM (+ "Chưa chia" nếu có dữ liệu cũ)
   const subs = HO_KD.concat(T.hasUnassigned ? [''] : []);
@@ -820,7 +853,7 @@ function renderDon() {
     `<tr class="${cls} gh"><th class="sticky c1">${label}</th><th class="sticky c2 hokd">HKD</th>${ps.map(p => totalCell(p)).join('')}<td></td></tr>`
     + subs.map(b => `<tr class="sub"><th class="sticky c1"></th><th class="sticky c2 hokd">${b || '<small>Chưa chia</small>'}</th>${ps.map(p => subCell(b, p)).join('')}<td></td></tr>`).join('');
 
-  h += `<div class="board-wrap"><table class="board"><thead>
+  h += `<div class="board-wrap"><table class="board${S.paint ? ' painting' : ''}"><thead>
     <tr class="ton"><th class="sticky c1">Tồn đầu ngày</th><th class="sticky c2"></th>${ps.map(p => `<th>${fq0(T.sum(T.tonDau)(p.id))}</th>`).join('')}<th></th></tr>
     <tr class="names"><th class="sticky c1">${esc(dayLabel(S.date))}</th><th class="sticky c2">Hộ</th>${ps.map(p => `<th>${esc(p.ten)}<br><small class="muted" style="font-weight:500">${esc(p.donVi)}</small></th>`).join('')}<th>Tiền</th></tr>
     </thead><tbody>`;
@@ -828,7 +861,7 @@ function renderDon() {
     const m = {};
     o.items.forEach(it => m[it.spId] = (m[it.spId] || 0) + num(it.soLuong));
     const c = custById(o.khachId);
-    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky c1"><div class="cn">${o.nguon === 'web' ? '🌐 ' : ''}${o.nguon === 'web' && o.chot ? '🔒 ' : ''}${esc(o.tenKhach)}</div>${c && c.diaChi ? `<small>${esc(c.diaChi)}</small>` : ''}</td>
+    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky c1" data-c1="${esc(o.id)}" style="${c1Style(o)}"><div class="cn">${o.nguon === 'web' ? '🌐 ' : ''}${o.nguon === 'web' && o.chot ? '🔒 ' : ''}${esc(o.tenKhach)}</div>${c && c.diaChi ? `<small>${esc(c.diaChi)}</small>` : ''}</td>
       <td class="sticky c2 hokd">${esc(o.hoKD || '')}</td>
       ${ps.map(p => `<td>${fq(m[p.id])}</td>`).join('')}<td class="mcell">${money(o.tongTien)}${payTag(o)}</td></tr>`;
   });
@@ -846,6 +879,43 @@ function renderDon() {
   const tonRow = main().querySelector('.board tr.ton');
   if (tonRow) main().querySelector('.board').style.setProperty('--namesTop', tonRow.offsetHeight + 'px');
   updateFooter();
+}
+
+// Ô tên khách: nền nhạt + vạch đậm bên trái theo màu tuyến
+function c1Style(o) {
+  const t = tuyenOf(mauOf(o));
+  return t ? `background:${t.bg};box-shadow:inset 4px 0 0 ${t.c},1px 0 0 var(--line)` : '';
+}
+// Khung "Tô màu tuyến" trên bảng đơn
+function paintBox(orders) {
+  const dem = {};
+  orders.forEach(o => { const k = mauOf(o); dem[k] = (dem[k] || 0) + 1; });
+  const tom = TUYEN.filter(t => dem[t.k]).map(t => `${dotHtml(t.k)} ${dem[t.k]}`).join(' &nbsp;');
+  if (!S.paint) return `<div class="btn-row" style="margin-bottom:8px"><button class="btn ghost" style="height:34px" data-act="paintOn">🎨 Tô màu tuyến giao</button>
+    ${tom ? `<button class="btn ghost" style="height:34px" data-act="goRoute">🗺 Lộ trình theo tuyến</button>` : ''}</div>
+    ${tom ? `<p class="hint" style="margin:-2px 0 8px">Tuyến: ${tom}${dem[''] ? ` &nbsp;· chưa tô ${dem['']}` : ''}</p>` : ''}`;
+  const cur = tuyenOf(S.paint.mau);
+  return `<div class="paint-box"><b style="font-size:11px">🎨 Chọn màu rồi chạm vào tên khách</b>
+    <div class="sw-row">${TUYEN.map(t => `<button style="background:${t.c}" class="${S.paint.mau === t.k ? 'on' : ''}" data-act="paintMau" data-k="${t.k}" aria-label="${t.ten}">${dem[t.k] || ''}</button>`).join('')}
+      <button class="none ${S.paint.mau === '' ? 'on' : ''}" data-act="paintMau" data-k="" aria-label="Bỏ màu">✕</button></div>
+    <div class="btn-row"><button class="btn" style="height:34px" data-act="paintOff">✓ Xong</button>
+      <button class="btn ghost" style="height:34px" data-act="goRoute">🗺 Xem lộ trình</button></div>
+    <p class="hint">${cur ? `Đang tô <b style="color:${cur.c}">màu ${cur.ten}</b>. Chạm lại đơn đã tô màu này để bỏ màu.` : 'Đang ở chế độ <b>bỏ màu</b>: chạm vào tên khách để xóa màu.'} Đơn cùng màu = cùng 1 tuyến.</p></div>`;
+}
+// Chạm tên khách khi đang tô màu
+function paintOrder(id) {
+  const o = S.day.orders.find(x => x.id === id); if (!o) return;
+  if (o._pending) return toast('Đơn đang được lưu, chờ vài giây…');
+  const m = S.paint.mau, nv = mauOf(o) === m ? '' : m;
+  setMauDon([id], nv);
+  const td = document.querySelector(`[data-c1="${CSS.escape(id)}"]`);
+  if (td) td.setAttribute('style', c1Style(o));
+  refreshPaint();
+}
+// Vẽ lại riêng khung tô màu (không vẽ lại cả bảng để giữ vị trí cuộn)
+function refreshPaint() {
+  const w = $('#paintWrap'); if (w) w.innerHTML = paintBox(sortedOrders());
+  const b = main().querySelector('.board'); if (b) b.classList.toggle('painting', !!S.paint);
 }
 
 function updateFooter() {
@@ -964,6 +1034,9 @@ function orderMenu(id) {
     <div class="sheet-body"><p class="muted" style="margin-top:0">Tổng: <b style="color:var(--ink)">${money(o.tongTien)} đ</b>${o.ghiChu ? ' · ' + esc(o.ghiChu) : ''}</p>
     ${o.tinhNo ? `<p class="muted" style="margin-top:-4px">Đã thu: <b style="color:var(--ink)">${money(o.daThu)} đ</b> · ${num(o.conNo) > 0 ? `<b class="owe">còn nợ ${money(o.conNo)} đ</b>` : '<b class="paid">✓ đã thu đủ</b>'}</p>` : ''}
     ${web ? `<p class="hint" style="margin-top:-4px">${o.chot ? '🔒 Đã chốt – khách không tự sửa / hủy được.' : '🔓 Chưa chốt – khách còn tự sửa / hủy được trên link đặt hàng.'}</p>` : ''}
+    <div class="muted" style="font-size:10px;font-weight:600">🎨 Tuyến giao${tuyenOf(mauOf(o)) ? ': ' + tuyenOf(mauOf(o)).ten : ''}</div>
+    <div class="sw-row">${TUYEN.map(t => `<button style="background:${t.c}" class="${mauOf(o) === t.k ? 'on' : ''}" data-act="menuMau" data-id="${esc(id)}" data-k="${t.k}" aria-label="${t.ten}"></button>`).join('')}
+      <button class="none ${mauOf(o) ? '' : 'on'}" data-act="menuMau" data-id="${esc(id)}" data-k="" aria-label="Bỏ màu">✕</button></div>
     <div class="menu">
       ${o.tinhNo && num(o.conNo) > 0 ? `<button data-act="thuDu" data-id="${esc(id)}">💵 Đã thu đủ ${money(num(o.tongTien))} đ</button>` : ''}
       ${o.tinhNo ? `<button data-act="thuNhap" data-id="${esc(id)}">✍️ Nhập số tiền đã thu</button>` : ''}
@@ -1067,7 +1140,50 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.24';
+const APP_VERSION = '2.25';
+
+/* ---- (v2.25) Màu tuyến giao: tô cùng màu cho các đơn đi cùng hướng ---- */
+const TUYEN = [
+  { k: 'do', ten: 'Đỏ', c: '#dc2626', bg: '#fde2e2' },
+  { k: 'cam', ten: 'Cam', c: '#ea580c', bg: '#ffe8d4' },
+  { k: 'vang', ten: 'Vàng', c: '#ca8a04', bg: '#fdf3c4' },
+  { k: 'xla', ten: 'Xanh lá', c: '#16a34a', bg: '#d9f5e3' },
+  { k: 'xduong', ten: 'Xanh dương', c: '#2563eb', bg: '#dce8fd' },
+  { k: 'tim', ten: 'Tím', c: '#9333ea', bg: '#efe2fd' },
+  { k: 'hong', ten: 'Hồng', c: '#db2777', bg: '#fce1ee' },
+  { k: 'nau', ten: 'Nâu', c: '#8b5a2b', bg: '#efe3d6' }
+];
+const tuyenOf = k => TUYEN.find(t => t.k === k) || null;
+S.mauQ = {};    // màu đã chọn, chờ gửi lên máy chủ: id đơn -> màu
+S.mauFly = {};  // màu đang gửi
+S.paint = null; // chế độ tô màu trên bảng đơn: { mau: 'do' | '' (bỏ màu) }
+S.routeMau = 'all'; // tab Lộ trình: 'all' | màu | '_none' (chưa tô)
+const mauOf = o => (o.id in S.mauQ ? S.mauQ[o.id] : o.id in S.mauFly ? S.mauFly[o.id] : (o.mau || ''));
+const dotHtml = k => { const t = tuyenOf(k); return t ? `<span class="dot" style="background:${t.c}"></span>` : '<span class="dot none"></span>'; };
+let mauT = null;
+function setMauDon(ids, mau) {
+  ids.forEach(id => { S.mauQ[id] = mau; });
+  // Lộ trình dựng lại theo màu mới (thứ tự đã lưu vẫn giữ); đang sửa tay chưa lưu thì giữ nguyên
+  if (!S.routeDirty) S.route = null; else S.route.info = {};
+  clearTimeout(mauT); mauT = setTimeout(flushMau, 700); // gom nhiều lần chạm thành 1 lần gửi
+}
+async function flushMau() {
+  const ids = Object.keys(S.mauQ); if (!ids.length) return;
+  const items = ids.map(id => ({ id, mau: S.mauQ[id] }));
+  ids.forEach(id => { S.mauFly[id] = S.mauQ[id]; delete S.mauQ[id]; });
+  try {
+    await api('setMau', { items });
+    items.forEach(it => {
+      (S.day ? [S.day.orders, S.day.base || []] : []).forEach(l => l.forEach(o => { if (o.id === it.id) o.mau = it.mau; }));
+      if (S.mauFly[it.id] === it.mau) delete S.mauFly[it.id];
+    });
+  } catch (e) {
+    items.forEach(it => { if (!(it.id in S.mauQ)) S.mauQ[it.id] = it.mau; delete S.mauFly[it.id]; });
+    const cu = /không hợp lệ/i.test(e.message);
+    if (!cu) { clearTimeout(mauT); mauT = setTimeout(flushMau, 15000); } // mất mạng: tự gửi lại sau 15 giây
+    toast(cu ? 'Chưa lưu được màu: cần cập nhật Code.gs bản mới (v2.25)' : 'Chưa lưu được màu tuyến: ' + e.message, true);
+  }
+}
 const HO_KD = ['LN', 'KD', 'TM'];
 const HO_KD_AN_THONG_TIN = ['LN', 'TM']; // hóa đơn của các hộ này không in tên/địa chỉ/SĐT người bán
 function hoKDPicker(cur, act) {
@@ -1403,47 +1519,76 @@ function buildStops() {
     const c = custById(o.khachId) || {};
     const gx = truthy(c.guiXe) && String(c.diemGiao || '').trim();
     const addr = String(gx ? c.diemGiao : (c.diaChi || '')).trim();
-    const key = addr ? norm(addr) : 'x_' + o.id;
+    const mau = mauOf(o); // cùng địa chỉ nhưng khác tuyến thì tách điểm dừng
+    const key = addr ? mau + '|' + norm(addr) : 'x_' + o.id;
     let st = map.get(key);
-    if (!st) { st = { key, addr, guiXe: !!gx, orders: [] }; map.set(key, st); list.push(st); }
+    if (!st) { st = { key, addr, mau, guiXe: !!gx, orders: [] }; map.set(key, st); list.push(st); }
     st.orders.push({ o, c });
   });
   return list;
 }
 
+// (v2.25) Điểm dừng đang xem theo tuyến: [{ s, gi }] (gi = vị trí trong toàn bộ lộ trình)
+function routeView() {
+  const sel = S.routeMau;
+  return S.route.stops.map((s, gi) => ({ s, gi }))
+    .filter(x => sel === 'all' || (sel === '_none' ? !x.s.mau : x.s.mau === sel));
+}
+
 function renderLoTrinh() {
-  if (!S.route) S.route = { stops: buildStops(), info: null };
+  if (!S.route) S.route = { stops: buildStops(), info: {} };
   const stops = S.route.stops, pm = prodMap(), origin = settings().diaChiXuatPhat;
   if (!stops.length) { main().innerHTML = `<div class="empty">Chưa có đơn nào trong ngày này.</div>`; return; }
-  const valid = stops.filter(s => s.addr);
-  let h = `<div class="card"><div class="muted" style="font-size:10px">Điểm xuất phát</div><b>${esc(origin)}</b>
-    ${S.route.info ? `<div class="alert green" style="margin:10px 0 0">Tổng quãng đường ~ <b>${S.route.info.km} km</b> · khoảng <b>${Math.floor(S.route.info.phut / 60)}g ${S.route.info.phut % 60}p</b> (đi 1 chiều, không quay về)</div>` : ''}
-    <div class="btn-row" style="margin-top:12px"><button class="btn" data-act="optimize" ${valid.length < 2 ? 'disabled' : ''}>✨ Tự sắp xếp tiện đường</button></div></div>`;
-  stops.forEach((s, i) => {
-    const names = s.orders.map(x => esc(x.o.tenKhach) + (x.o.hoKD ? ` <span class="badge hk">${esc(x.o.hoKD)}</span>` : '')).join(' · ');
-    const items = s.orders.map(x => x.o.items.filter(it => num(it.soLuong) > 0).map(it => `${esc((pm[it.spId] || {}).ten || it.tenSp)} ${fq(it.soLuong)}`).join(', ')).join(' | ');
-    const phones = s.orders.map(x => x.c.sdt).filter(Boolean);
+  // Thanh chọn tuyến (chỉ hiện khi đã tô màu ít nhất 1 đơn)
+  const dem = {};
+  stops.forEach(s => { dem[s.mau] = (dem[s.mau] || 0) + 1; });
+  const used = TUYEN.filter(t => dem[t.k]);
+  if (S.routeMau !== 'all' && !(S.routeMau === '_none' ? dem[''] : dem[S.routeMau])) S.routeMau = 'all';
+  const sel = S.routeMau, cur = tuyenOf(sel);
+  const view = routeView(), valid = view.filter(x => x.s.addr);
+  const info = (S.route.info || {})[sel];
+  const tenTuyen = cur ? 'tuyến ' + cur.ten : sel === '_none' ? 'các đơn chưa tô màu' : 'tất cả đơn';
+  let h = '';
+  if (used.length) {
+    h += `<div class="tuyen-bar">
+      <button class="${sel === 'all' ? 'on' : ''}" data-act="routeMau" data-k="all">Tất cả (${stops.length})</button>
+      ${used.map(t => `<button class="${sel === t.k ? 'on' : ''}" data-act="routeMau" data-k="${t.k}">${dotHtml(t.k)}${t.ten} (${dem[t.k]})</button>`).join('')}
+      ${dem[''] ? `<button class="${sel === '_none' ? 'on' : ''}" data-act="routeMau" data-k="_none">${dotHtml('')}Chưa tô (${dem['']})</button>` : ''}</div>`;
+  } else {
+    h += `<p class="hint" style="margin-top:0">Mẹo: ở tab Đơn hàng bấm <b>🎨 Tô màu tuyến giao</b>, tô cùng màu cho các đơn đi cùng hướng → ở đây chọn từng tuyến để sắp xếp và mở Google Maps riêng tuyến đó.</p>`;
+  }
+  h += `<div class="card"${cur ? ` style="box-shadow:inset 4px 0 0 ${cur.c}"` : ''}><div class="muted" style="font-size:10px">Điểm xuất phát</div><b>${esc(origin)}</b>
+    ${cur || sel === '_none' ? `<div style="margin-top:6px;font-weight:700">${dotHtml(cur ? cur.k : '')} ${cur ? 'Tuyến ' + cur.ten : 'Chưa tô màu'} · ${view.length} điểm</div>` : ''}
+    ${info ? `<div class="alert green" style="margin:10px 0 0">Quãng đường ${esc(tenTuyen)} ~ <b>${info.km} km</b> · khoảng <b>${Math.floor(info.phut / 60)}g ${info.phut % 60}p</b> (đi 1 chiều, không quay về)</div>` : ''}
+    <div class="btn-row" style="margin-top:12px"><button class="btn" data-act="optimize" ${valid.length < 2 ? 'disabled' : ''}>✨ Tự sắp xếp ${cur ? 'tuyến ' + esc(cur.ten) : sel === '_none' ? 'đơn chưa tô' : 'tiện đường'}</button></div></div>`;
+  view.forEach((x, k) => {
+    const s = x.s, t = tuyenOf(s.mau);
+    const names = s.orders.map(y => esc(y.o.tenKhach) + (y.o.hoKD ? ` <span class="badge hk">${esc(y.o.hoKD)}</span>` : '')).join(' · ');
+    const items = s.orders.map(y => y.o.items.filter(it => num(it.soLuong) > 0).map(it => `${esc((pm[it.spId] || {}).ten || it.tenSp)} ${fq(it.soLuong)}`).join(', ')).join(' | ');
+    const phones = s.orders.map(y => y.c.sdt).filter(Boolean);
     const gx = s.guiXe ? s.orders[0].c : null;
-    h += `<div class="stop ${s.addr ? '' : 'noaddr'}"><div class="num">${i + 1}</div><div class="sb">
-      <div class="sname">${names} ${gx ? '<span class="badge">Gửi xe</span>' : ''}</div>
+    const prev = view[k - 1], next = view[k + 1];
+    h += `<div class="stop ${s.addr ? '' : 'noaddr'}"><div class="num"${t && s.addr ? ` style="background:${t.c}"` : ''}>${k + 1}</div><div class="sb">
+      <div class="sname">${names} ${gx ? '<span class="badge">Gửi xe</span>' : ''}${t && sel === 'all' ? ` <span class="badge" style="background:${t.bg};color:${t.c}">${t.ten}</span>` : ''}</div>
       <div class="saddr">${s.addr ? esc(s.addr) : '<span class="low-txt">Chưa có địa chỉ – thêm trong Danh mục › Khách hàng</span>'}</div>
       ${gx ? `<div class="saddr">${esc([gx.nhaXe, gx.sdtNhaXe, gx.viTriXe].filter(Boolean).join(' · '))}</div>` : ''}
       ${s.gaddr ? `<div class="ginfo">📌 Google hiểu là: ${esc(s.gaddr)}</div>` : ''}
       <div class="sitems">${items}</div>
       <div class="sacts">${phones.map(p => `<a href="tel:${esc(String(p).replace(/[^\d+]/g, ''))}">📞 ${esc(p)}</a>`).join('')}
         ${s.addr ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.addr)}" target="_blank" rel="noopener">🧭 Chỉ đường</a>` : ''}</div>
-      </div><div class="mv"><button data-act="mv" data-i="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''}>▲</button><button data-act="mv" data-i="${i}" data-d="1" ${i === stops.length - 1 ? 'disabled' : ''}>▼</button></div></div>`;
+      </div><div class="mv"><button data-act="mv" data-i="${x.gi}" data-j="${prev ? prev.gi : -1}" ${prev ? '' : 'disabled'}>▲</button><button data-act="mv" data-i="${x.gi}" data-j="${next ? next.gi : -1}" ${next ? '' : 'disabled'}>▼</button></div></div>`;
   });
   if (valid.length) {
-    const pts = valid.map(s => s.addr), links = [];
+    // Google Maps giữ ĐÚNG thứ tự các điểm trong link (không tự đảo), nên thứ tự trong app = thứ tự đi
+    const pts = valid.map(x => x.s.addr), links = [];
     for (let i = 0; i < pts.length; i += 9) {
       const start = i === 0 ? origin : pts[i - 1];
       const seg = pts.slice(i, i + 9);
       links.push({ url: 'https://www.google.com/maps/dir/' + [start].concat(seg).map(encodeURIComponent).join('/'), from: i + 1, to: i + seg.length });
     }
-    h += `<div class="card"><div class="card-h">Mở trên Google Maps</div><div class="maplinks">
-      ${links.map(l => `<a class="btn blue" href="${l.url}" target="_blank" rel="noopener">🗺 Điểm ${l.from}${l.to > l.from ? '–' + l.to : ''}</a>`).join('')}</div>
-      <p class="hint">Google Maps tối đa ~9 điểm mỗi lần, nên lộ trình dài sẽ được chia thành nhiều đoạn.</p></div>`;
+    h += `<div class="card"><div class="card-h">Mở ${esc(tenTuyen)} trên Google Maps</div><div class="maplinks">
+      ${links.map(l => `<a class="btn blue" href="${l.url}" target="_blank" rel="noopener"${cur ? ` style="background:${cur.c}"` : ''}>🗺 ${cur ? 'Tuyến ' + esc(cur.ten) + ' · ' : ''}Điểm ${l.from}${l.to > l.from ? '–' + l.to : ''}</a>`).join('')}</div>
+      <p class="hint">Google Maps chỉ chỉ đường qua các điểm của ${esc(tenTuyen)}, theo đúng thứ tự trên. Tối đa ~9 điểm mỗi lần, tuyến dài sẽ chia thành nhiều đoạn.</p></div>`;
   }
   main().innerHTML = h;
 }
@@ -1455,15 +1600,29 @@ async function saveRoute() {
   S.routeDirty = false; hideSaveBar(); toast('Đã lưu thứ tự giao');
 }
 
+// Sắp xếp các điểm của tuyến đang xem (hoặc tất cả). Tuyến khác giữ nguyên vị trí.
 async function optimizeRoute() {
-  const stops = S.route.stops, valid = stops.filter(s => s.addr), noAddr = stops.filter(s => !s.addr);
-  const res = await api('optimizeRoute', { stops: valid.map(s => s.addr) });
-  (res.diaChiGoogle || []).forEach((g, i) => { if (valid[i]) valid[i].gaddr = g; });
-  S.route.stops = res.order.map(i => valid[i]).concat(noAddr);
-  S.route.info = res;
+  const sel = S.routeMau, view = routeView(), valid = view.filter(x => x.s.addr);
+  if (valid.length > 24) throw new Error(`Có ${valid.length} điểm – Google chỉ sắp tối đa 24 điểm mỗi lần. Hãy chia thành các tuyến màu nhỏ hơn.`);
+  const res = await api('optimizeRoute', { stops: valid.map(x => x.s.addr) });
+  (res.diaChiGoogle || []).forEach((g, i) => { if (valid[i]) valid[i].s.gaddr = g; });
+  const ordered = res.order.map(i => valid[i].s);
+  if (sel === 'all') {
+    S.route.stops = ordered.concat(S.route.stops.filter(s => !s.addr));
+  } else {
+    // Đặt các điểm đã sắp vào đúng những vị trí tuyến này đang chiếm
+    const st = S.route.stops.slice();
+    valid.map(x => x.gi).sort((a, b) => a - b).forEach((p, k) => { st[p] = ordered[k]; });
+    S.route.stops = st;
+  }
+  S.route.info = S.route.info || {};
+  S.route.info[sel] = res;
+  if (sel === 'all') Object.keys(S.route.info).forEach(k => { if (k !== 'all') delete S.route.info[k]; });
+  else delete S.route.info.all;
   await saveRoute();
   renderLoTrinh();
-  toast('Đã sắp xếp theo đường đi ngắn nhất');
+  const t = tuyenOf(sel);
+  toast(t ? `Đã sắp xếp tuyến ${t.ten} theo đường ngắn nhất` : 'Đã sắp xếp theo đường đi ngắn nhất');
 }
 
 /* =================== TAB CHI =================== */
@@ -2747,7 +2906,20 @@ const ACT = {
   reopenFailed: el => { const ff = S.failed.splice(+el.dataset.i, 1)[0]; if (!ff) return; S.form = ff; S.custQuery = ''; renderOrderForm(); renderDon(); },
   kiemKho: () => openKiemKho(),
   saveKiemKho: el => saveKiemKho(el),
-  orderMenu: el => orderMenu(el.dataset.id),
+  orderMenu: el => (S.paint ? paintOrder(el.dataset.id) : orderMenu(el.dataset.id)),
+  paintOn: () => { S.paint = { mau: S.paint ? S.paint.mau : (S.lastMau || 'do') }; refreshPaint(); },
+  paintOff: () => { S.paint = null; refreshPaint(); flushMau(); },
+  paintMau: el => { S.paint.mau = el.dataset.k; if (el.dataset.k) S.lastMau = el.dataset.k; refreshPaint(); },
+  goRoute: () => { S.paint = null; const used = S.day ? [...new Set(S.day.orders.map(mauOf).filter(Boolean))] : []; S.routeMau = used.length ? used[0] : 'all'; go('lotrinh'); },
+  // Chọn màu tuyến từ menu của 1 đơn
+  menuMau: el => {
+    const o = S.day.orders.find(x => x.id === el.dataset.id); if (!o) return;
+    setMauDon([o.id], el.dataset.k); closeSheet();
+    const td = document.querySelector(`[data-c1="${CSS.escape(o.id)}"]`); if (td) td.setAttribute('style', c1Style(o));
+    refreshPaint();
+    const t = tuyenOf(el.dataset.k); toast(t ? `Đã xếp ${o.tenKhach} vào tuyến ${t.ten}` : 'Đã bỏ màu tuyến');
+  },
+  routeMau: el => { S.routeMau = el.dataset.k; renderLoTrinh(); },
   editOrder: el => openOrderForm(S.day.orders.find(o => o.id === el.dataset.id)),
   invoice: el => showInvoice(el.dataset.id),
   thuDu: el => run(async () => {
@@ -2830,10 +3002,11 @@ const ACT = {
   },
   saveOrder: el => saveOrder(el, el.dataset.inv === '1'),
   mv: el => {
-    const i = +el.dataset.i, j = i + (+el.dataset.d), st = S.route.stops;
-    if (j < 0 || j >= st.length) return;
+    // (v2.25) đổi chỗ với điểm liền trước/sau TRONG tuyến đang xem
+    const i = +el.dataset.i, j = +el.dataset.j, st = S.route.stops;
+    if (j < 0 || j >= st.length || i === j) return;
     [st[i], st[j]] = [st[j], st[i]];
-    S.route.info = null; S.routeDirty = true;
+    S.route.info = {}; S.routeDirty = true;
     renderLoTrinh(); showSaveBar('Lưu thứ tự giao', saveRoute);
   },
   optimize: () => run(optimizeRoute),
@@ -2929,11 +3102,13 @@ const ACT = {
 document.addEventListener('click', e => {
   const tb = e.target.closest('nav.tabs button');
   if (tb) return go(tb.dataset.tab);
-  if (e.target.closest('#saveBtn')) { if (S.saveFn) { const fn = S.saveFn; $('#saveBtn').disabled = true; run(fn).finally(() => $('#saveBtn').disabled = false); } return; }
+  if (e.target.closest('#saveBtn')) { if (S.saveFn) { tapEl = $('#saveBtn'); tapT = Date.now(); const fn = S.saveFn; $('#saveBtn').disabled = true; run(fn).finally(() => $('#saveBtn').disabled = false); } return; }
   const el = e.target.closest('[data-act]');
   if (!el) return;
   if (el.id === 'scrim' && e.target !== el) return;
   const fn = ACT[el.dataset.act];
+  // Chỉ nút bấm mới hiện vòng xoay (dòng bảng, ô chọn… thì chỉ hiện khung "Đang xử lý…")
+  tapEl = el.tagName === 'BUTTON' || el.tagName === 'A' ? el : null; tapT = Date.now();
   if (fn) fn(el, e);
 });
 
