@@ -149,10 +149,20 @@ table.board{border-collapse:separate;border-spacing:0;font-size:10px;min-width:1
 .kk-row{display:grid;grid-template-columns:1fr 110px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eef1f3}
 .kk-row.kk-h{font-size:10px;font-weight:700;color:var(--muted)}
 .kk-row.kk-h span+span{text-align:center}
-.qua{padding:8px 0;border-bottom:1px solid #eef1f3}
-.qua small{display:block;color:var(--muted)}
-.qua textarea{margin-top:5px;min-height:38px}
-.qua.has b::before{content:'🎁 '}
+.qua-wrap{overflow:auto;max-height:calc(100dvh - 300px);min-height:220px;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px}
+table.quab{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;font-size:11px}
+.quab th,.quab td{padding:6px 2px;text-align:center;border-bottom:1px solid var(--line);border-right:1px solid #eef1f3;overflow-wrap:anywhere;line-height:1.25}
+.quab th:first-child,.quab td:first-child{width:34%;text-align:left;padding-left:8px}
+.quab thead th{position:sticky;top:0;z-index:2;background:var(--tan);font-size:10px}
+.quab tbody td{height:40px}
+.quab tbody tr:nth-child(even) td{background:#fafbfc}
+.quab tbody td.co,.quab tbody tr:nth-child(even) td.co{background:#cdebd9;color:var(--pri-d);font-weight:800}
+.quab small{display:block;color:var(--muted);font-size:10px;font-weight:500}
+.quab tfoot td{position:sticky;bottom:0;background:var(--yellow);font-weight:700;font-size:10px}
+.qua-r{display:grid;grid-template-columns:1fr 120px 36px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eef1f3}
+.qua-r label{display:flex;align-items:center;gap:8px;font-weight:700;min-height:42px}
+.qua-r label input{width:22px;height:22px;accent-color:var(--pri)}
+.qua-r .inp{text-align:right}
 .kk-row .cn{font-weight:700;min-width:0}
 .kk-row .cn small{font-weight:500;color:var(--muted)}
 .kk-row .cn .ginfo{display:block}
@@ -499,7 +509,7 @@ const S = {
   tab: 'home', date: todayStr(),
   master: null, day: null, dayDate: null,
   nhapDraft: {}, nhapDirty: false,
-  tetView: 'don', quaDraft: {}, quaQ: '',
+  tetView: 'don', quaDraft: {}, quaQ: '', quaLoc: '',
   chiDraft: null, thueShipDraft: 0, chiDirty: false,
   route: null, routeDirty: false,
   rep: { mode: 'tuan', anchor: todayStr(), data: null, key: '', ho: 'LN' },
@@ -1131,7 +1141,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.29';
+const APP_VERSION = '2.30';
 
 /* ---- (v2.25) Màu tuyến giao: tô cùng màu cho các đơn đi cùng hướng ---- */
 const TUYEN = [
@@ -2310,39 +2320,103 @@ async function renderTet() {
   main().innerHTML = h;
 }
 
-/* ---- (v2.28) Quà Tết: mọi khách hàng, chủ tự điền nội dung quà. Lưu riêng từng mùa (sheet QuaTet) ---- */
-const quaLuu = () => { const m = {}; ((S.tet.data && S.tet.data.quaTet) || []).forEach(r => m[r.khachId] = r); return m; };
-function quaHtml(c) {
-  return `<div class="card"><div class="card-h">🎁 Quà Tết ${esc(c.year)}<span class="sp"></span><span class="muted" style="font-size:10px" id="quaDem">${quaDem()}</span></div>
-    <p class="hint" style="margin-top:0">Điền quà cho từng khách rồi bấm <b>Lưu quà Tết</b>. Để trống = chưa có quà. Khách không thấy phần này.</p>
-    <input class="inp" id="quaTim" placeholder="🔍 Tìm khách…" value="${esc(S.quaQ)}" autocomplete="off">
-    <div id="quaList">${quaListHtml()}</div></div>`;
+/* ---- (v2.30) Quà Tết: bảng khách × loại quà, chạm ô để tích. Lưu riêng từng mùa (sheet QuaTet) ----
+ * Cột noiDung lưu dạng chữ dễ đọc, mỗi quà 1 dòng: "Bia: 2 thùng" / "Tiền: 500.000 đ" / "Thịt" (chỉ tích, chưa ghi số lượng).
+ * Dòng nào không đúng dạng trên (kể cả nội dung gõ tay ở bản cũ) thì coi là ghi chú, giữ nguyên. */
+const QUA_LOAI = [
+  { k: 'bia', ten: 'Bia', ic: '🍺', dv: 'thùng' }, { k: 'nuoc', ten: 'Nước ngọt', ic: '🥤', dv: 'thùng' },
+  { k: 'tien', ten: 'Tiền', ic: '💵', dv: 'đ' }, { k: 'thit', ten: 'Thịt', ic: '🥩', dv: 'kg' }
+];
+const quaSo = (l, v) => l.k === 'tien' ? moneyIn(v) : qIn(v);
+// Chữ đã lưu -> { co: { bia: số lượng (0 = chỉ tích) }, note }
+function quaDoc(txt) {
+  const co = {}, note = [];
+  String(txt == null ? '' : txt).split('\n').forEach(d => {
+    const t = d.trim(), l = QUA_LOAI.find(x => !(x.k in co) && (t === x.ten || (t.startsWith(x.ten + ': ') && t.endsWith(' ' + x.dv) && /^[\d.,]+$/.test(t.slice(x.ten.length + 2, -x.dv.length - 1)))));
+    if (!l) { note.push(d); return; }
+    const so = t === l.ten ? '' : t.slice(l.ten.length + 2, -l.dv.length - 1);
+    co[l.k] = l.k === 'tien' ? parseMoney(so) : num(so);
+  });
+  return { co, note: note.join('\n').trim() };
 }
+const quaGhep = q => QUA_LOAI.filter(l => l.k in q.co).map(l => l.ten + (quaSo(l, q.co[l.k]) ? ': ' + quaSo(l, q.co[l.k]) + ' ' + l.dv : '')).concat(q.note || []).join('\n');
+const quaLuu = () => { const m = {}; ((S.tet.data && S.tet.data.quaTet) || []).forEach(r => m[r.khachId] = r); return m; };
+const quaOf = (id, luu) => quaDoc(id in S.quaDraft ? S.quaDraft[id] : (luu[id] || {}).noiDung);
+const quaCo = q => Object.keys(q.co).length > 0 || !!q.note;
 function quaKhach() {
   const ds = S.master.customers.map(c => ({ id: c.id, ten: c.ten, sdt: c.sdt, diaChi: c.diaChi })), co = new Set(ds.map(c => c.id));
   // Khách đã xóa khỏi danh mục nhưng còn ghi quà: vẫn hiện
   Object.values(quaLuu()).forEach(r => { if (!co.has(r.khachId)) ds.push({ id: r.khachId, ten: r.tenKhach, sdt: '', diaChi: '(khách đã xóa)' }); });
   return ds.sort((a, b) => String(a.ten).localeCompare(String(b.ten), 'vi'));
 }
-const quaOf = (id, luu) => (id in S.quaDraft ? S.quaDraft[id] : (luu[id] || {}).noiDung || '');
-function quaDem() {
-  const luu = quaLuu(), ds = quaKhach();
-  return `đã điền ${ds.filter(c => quaOf(c.id, luu).trim()).length}/${ds.length} khách`;
+function quaHtml(c) {
+  return `<div class="card"><div class="card-h">🎁 Quà Tết ${esc(c.year)}</div>
+    <input class="inp" id="quaTim" placeholder="🔍 Tìm tên khách, SĐT…" value="${esc(S.quaQ)}" autocomplete="off">
+    <div class="tuyen-bar" style="margin-top:8px" id="quaLoc">${quaLocHtml()}</div>
+    <div id="quaList">${quaListHtml()}</div>
+    <p class="hint"><b>Chạm ô</b> để tích / bỏ tích quà. <b>Chạm tên khách</b> để ghi số lượng, số tiền, ghi chú. Xong bấm <b>Lưu quà Tết</b>. Khách không thấy phần này.</p></div>`;
+}
+// Nút lọc: Tất cả / từng loại quà / chưa có quà, kèm số khách
+function quaLocHtml() {
+  const luu = quaLuu(), qs = quaKhach().map(c => quaOf(c.id, luu));
+  return [['', 'Tất cả', qs.length]].concat(QUA_LOAI.map(l => [l.k, l.ic + ' ' + l.ten, qs.filter(q => l.k in q.co).length]),
+    [['chua', 'Chưa có quà', qs.filter(q => !quaCo(q)).length]])
+    .map(([k, t, n]) => `<button class="${S.quaLoc === k ? 'on' : ''}" data-act="quaLoc" data-k="${k}">${t} <b>${n}</b></button>`).join('');
+}
+function quaXem() {
+  const q = norm(S.quaQ), luu = quaLuu(), k = S.quaLoc;
+  return quaKhach().filter(c => !q || norm(c.ten + ' ' + c.sdt + ' ' + c.diaChi).includes(q))
+    .map(c => ({ c, q: quaOf(c.id, luu) })).filter(x => !k || (k === 'chua' ? !quaCo(x.q) : k in x.q.co));
+}
+function quaTds(c, q) {
+  return `<td data-act="quaMo" data-id="${esc(c.id)}"><b>${esc(c.ten)}</b>${q.note ? `<small>📝 ${esc(q.note)}</small>` : ''}</td>`
+    + QUA_LOAI.map(l => `<td class="${l.k in q.co ? 'co' : ''}" data-act="quaTick" data-id="${esc(c.id)}" data-k="${l.k}">${l.k in q.co ? quaSo(l, q.co[l.k]) || '✓' : ''}</td>`).join('');
+}
+function quaTongHtml(ds) {
+  return `<tr><td>${ds.length} khách</td>${QUA_LOAI.map(l => {
+    const co = ds.filter(x => l.k in x.q.co), t = co.reduce((s, x) => s + num(x.q.co[l.k]), 0);
+    return `<td>${co.length} khách${t ? `<small>${l.k === 'tien' ? money(t) : fq0(t)} ${l.dv}</small>` : ''}</td>`;
+  }).join('')}</tr>`;
 }
 function quaListHtml() {
-  const q = norm(S.quaQ), luu = quaLuu();
-  return quaKhach().filter(c => !q || norm(c.ten + ' ' + c.sdt + ' ' + c.diaChi).includes(q)).map(c => {
-    const v = quaOf(c.id, luu);
-    return `<div class="qua ${v.trim() ? 'has' : ''}"><b>${esc(c.ten)}</b><small>${esc([c.sdt, c.diaChi].filter(Boolean).join(' · '))}</small>
-      <textarea class="inp" rows="1" maxlength="1000" data-qua="${esc(c.id)}" placeholder="Nội dung quà…">${esc(v)}</textarea></div>`;
-  }).join('') || '<div class="empty" style="padding:14px">Không tìm thấy khách</div>';
+  const ds = quaXem();
+  if (!ds.length) return '<div class="empty" style="padding:14px">Không có khách nào</div>';
+  return `<div class="qua-wrap"><table class="quab"><thead><tr><th>Khách hàng</th>${QUA_LOAI.map(l => `<th>${l.ic}<br>${l.ten}</th>`).join('')}</tr></thead>
+    <tbody>${ds.map(x => `<tr>${quaTds(x.c, x.q)}</tr>`).join('')}</tbody><tfoot id="quaTong">${quaTongHtml(ds)}</tfoot></table></div>`;
 }
-function quaInput(t) {
-  const id = t.dataset.qua;
-  if (t.value.trim() === ((quaLuu()[id] || {}).noiDung || '')) delete S.quaDraft[id]; else S.quaDraft[id] = t.value;
-  t.closest('.qua').classList.toggle('has', !!t.value.trim());
-  $('#quaDem').textContent = quaDem();
+// Ghi nháp 1 khách rồi vẽ lại đúng dòng đó (đang lọc thì dòng vừa bỏ tích vẫn đứng yên, lỡ tay còn tích lại được)
+function quaGhi(id, q) {
+  const moi = quaGhep(q);
+  if (moi === quaGhep(quaDoc((quaLuu()[id] || {}).noiDung))) delete S.quaDraft[id]; else S.quaDraft[id] = moi;
+  const td = [...document.querySelectorAll('.quab td[data-act="quaMo"]')].find(x => x.dataset.id === id);
+  if (td) td.parentNode.innerHTML = quaTds(quaKhach().find(c => c.id === id), q);
+  $('#quaLoc').innerHTML = quaLocHtml();
+  if ($('#quaTong')) $('#quaTong').innerHTML = quaTongHtml(quaXem());
   if (Object.keys(S.quaDraft).length) showSaveBar('Lưu quà Tết', saveQua); else hideSaveBar();
+}
+function quaTick(id, k) {
+  const q = quaOf(id, quaLuu());
+  if (q.co[k]) return openQua(id); // đã ghi số lượng: mở ra sửa, tránh lỡ tay làm mất số
+  if (k in q.co) delete q.co[k]; else q.co[k] = 0;
+  quaGhi(id, q);
+}
+function openQua(id) {
+  const c = quaKhach().find(x => x.id === id), q = quaOf(id, quaLuu());
+  if (!c) return;
+  openSheet(`<div class="sheet-head"><h3>🎁 ${esc(c.ten)}</h3><button class="x" data-act="closeSheet">✕</button></div><div class="sheet-body">
+    <p class="hint" style="margin-top:0">${esc([c.sdt, c.diaChi].filter(Boolean).join(' · '))}</p>
+    ${QUA_LOAI.map(l => `<div class="qua-r"><label><input type="checkbox" id="qc_${l.k}" ${l.k in q.co ? 'checked' : ''}> ${l.ic} ${l.ten}</label>
+      <input class="inp ${l.k === 'tien' ? 'money' : 'qin'}" inputmode="${l.k === 'tien' ? 'numeric' : 'decimal'}" id="qs_${l.k}" data-quaso="${l.k}" value="${quaSo(l, q.co[l.k])}" placeholder="Số lượng" autocomplete="off"><span>${l.dv}</span></div>`).join('')}
+    <label class="lbl">Ghi chú (quà khác, loại bia…)</label><textarea class="inp" id="quaNote" rows="2" maxlength="700">${esc(q.note)}</textarea>
+    <p class="hint">Không bắt buộc ghi số lượng, chỉ tích cũng được.</p>
+  </div><div class="sheet-foot"><button class="btn full" data-act="quaXong" data-id="${esc(id)}">Xong</button></div>`);
+}
+function quaXong(id) {
+  const co = {};
+  QUA_LOAI.forEach(l => { if ($('#qc_' + l.k).checked) { const v = $('#qs_' + l.k).value; co[l.k] = Math.max(0, l.k === 'tien' ? parseMoney(v) : r3(num(v))); } });
+  const note = $('#quaNote').value.trim();
+  closeSheet();
+  quaGhi(id, { co, note });
 }
 async function saveQua() {
   const mua = tetYear(), gui = clone(S.quaDraft), ten = {}, data = S.tet.data;
@@ -3002,7 +3076,11 @@ const ACT = {
   tetCfgSave: () => run(saveTetCfg),
   tetNewMua: () => openTetNewMua(),
   tetNewMuaSave: () => run(saveTetNewMua),
-  tetView: el => { if (el.dataset.k === S.tetView || !confirmLeave()) return; S.tetView = el.dataset.k; S.quaQ = ''; main().scrollTop = 0; renderTet(); },
+  tetView: el => { if (el.dataset.k === S.tetView || !confirmLeave()) return; S.tetView = el.dataset.k; S.quaQ = ''; S.quaLoc = ''; main().scrollTop = 0; renderTet(); },
+  quaLoc: el => { S.quaLoc = el.dataset.k; $('#quaLoc').innerHTML = quaLocHtml(); $('#quaList').innerHTML = quaListHtml(); },
+  quaTick: el => quaTick(el.dataset.id, el.dataset.k),
+  quaMo: el => openQua(el.dataset.id),
+  quaXong: el => quaXong(el.dataset.id),
   nghiSua: () => openNghi(),
   nghiLuu: () => run(saveNghi),
   tetMua: el => { if (!confirmLeave()) return; S.tetMua = el.dataset.k; main().scrollTop = 0; renderTet(); },
@@ -3238,7 +3316,7 @@ document.addEventListener('input', e => {
   const t = e.target, ds = t.dataset;
   if (t.id === 'cDgTim') { const q = t.value.trim().toLowerCase(); document.querySelectorAll('#cDgList [data-dgten]').forEach(r => r.style.display = !q || r.dataset.dgten.includes(q) ? '' : 'none'); return; }
   if (t.classList.contains('money')) { const d = t.value.replace(/[^\d]/g, ''); t.value = d ? Number(d).toLocaleString('vi-VN') : ''; }
-  if (ds.qua !== undefined) { quaInput(t); return; }
+  if (ds.quaso !== undefined) { if (t.value.trim()) $('#qc_' + ds.quaso).checked = true; return; }
   if (t.id === 'quaTim') { S.quaQ = t.value; $('#quaList').innerHTML = quaListHtml(); return; }
   if (ds.nhap !== undefined) { S.nhapDraft[ds.nhap] = num(t.value); S.nhapDirty = true; updateFooter(); showSaveBar('Lưu nhập kho', saveNhap); return; }
   if (ds.sl !== undefined && S.form) { const v = num(t.value); if (ds.sl === '__tx') { S.form.slThungXop = v; S.form.txManual = true; } else S.form.items[ds.sl].sl = v; refreshOrderCalc(); return; }
