@@ -868,8 +868,8 @@ function renderDon() {
   orders.forEach(o => {
     const m = {};
     o.items.forEach(it => m[it.spId] = (m[it.spId] || 0) + num(it.soLuong));
-    const c = custById(o.khachId);
-    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky c1" data-c1="${esc(o.id)}" style="${c1Style(o)}"><div class="cn">${o.nguon === 'web' ? '🌐 ' : ''}${o.nguon === 'web' && o.chot ? '🔒 ' : ''}${esc(o.tenKhach)}</div>${c && c.diaChi ? `<small>${esc(c.diaChi)}</small>` : ''}</td>
+    const dcGiao = diemDen(custById(o.khachId)).addr;
+    h += `<tr data-act="orderMenu" data-id="${esc(o.id)}"><td class="sticky c1" data-c1="${esc(o.id)}" style="${c1Style(o)}"><div class="cn">${o.nguon === 'web' ? '🌐 ' : ''}${o.nguon === 'web' && o.chot ? '🔒 ' : ''}${esc(o.tenKhach)}</div>${dcGiao ? `<small>${esc(dcGiao)}</small>` : ''}</td>
       <td class="sticky c2 hokd">${esc(o.hoKD || '')}</td>
       ${ps.map(p => `<td>${fq(m[p.id])}</td>`).join('')}<td class="mcell">${money(o.tongTien)}${payTag(o)}</td></tr>`;
   });
@@ -1131,7 +1131,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.28';
+const APP_VERSION = '2.29';
 
 /* ---- (v2.25) Màu tuyến giao: tô cùng màu cho các đơn đi cùng hướng ---- */
 const TUYEN = [
@@ -1504,16 +1504,21 @@ async function histCopy(el) {
 }
 
 /* =================== TAB LỘ TRÌNH =================== */
+// (v2.29) Điểm giao thực tế: khách gửi chành = địa chỉ bến/chành (chưa nhập thì lấy địa chỉ khách). Dùng chung cho bảng đơn + lộ trình.
+function diemDen(c) {
+  c = c || {};
+  const dg = String(c.diemGiao || '').trim(), gx = truthy(c.guiXe) && !!dg;
+  return { gx, addr: gx ? dg : String(c.diaChi || '').trim() };
+}
 function buildStops() {
   const map = new Map(), list = [];
   sortedOrders().forEach(o => {
     const c = custById(o.khachId) || {};
-    const gx = truthy(c.guiXe) && String(c.diemGiao || '').trim();
-    const addr = String(gx ? c.diemGiao : (c.diaChi || '')).trim();
+    const { gx, addr } = diemDen(c);
     const mau = mauOf(o); // cùng địa chỉ nhưng khác tuyến thì tách điểm dừng
     const key = addr ? mau + '|' + norm(addr) : 'x_' + o.id;
     let st = map.get(key);
-    if (!st) { st = { key, addr, mau, guiXe: !!gx, orders: [] }; map.set(key, st); list.push(st); }
+    if (!st) { st = { key, addr, mau, guiXe: gx, orders: [] }; map.set(key, st); list.push(st); }
     st.orders.push({ o, c });
   });
   return list;
