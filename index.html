@@ -158,6 +158,7 @@ table.quab{border-collapse:separate;border-spacing:0;width:100%;table-layout:fix
 .quab tbody tr:nth-child(even) td{background:#fafbfc}
 .quab tbody td.co,.quab tbody tr:nth-child(even) td.co{background:#cdebd9;color:var(--pri-d);font-weight:800}
 .quab small{display:block;color:var(--muted);font-size:10px;font-weight:500}
+.quab small.cu{color:#8a97a2;font-size:9px}
 .quab tfoot td{position:sticky;bottom:0;background:var(--yellow);font-weight:700;font-size:10px}
 .qua-r{display:grid;grid-template-columns:1fr 120px 36px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eef1f3}
 .qua-r label{display:flex;align-items:center;gap:8px;font-weight:700;min-height:42px}
@@ -509,7 +510,7 @@ const S = {
   tab: 'home', date: todayStr(),
   master: null, day: null, dayDate: null,
   nhapDraft: {}, nhapDirty: false,
-  tetView: 'don', quaDraft: {}, quaQ: '', quaLoc: '',
+  tetView: 'don', quaDraft: {}, quaQ: '', quaLoc: '', quaCu: {},
   chiDraft: null, thueShipDraft: 0, chiDirty: false,
   route: null, routeDirty: false,
   rep: { mode: 'tuan', anchor: todayStr(), data: null, key: '', ho: 'LN' },
@@ -1141,7 +1142,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.30';
+const APP_VERSION = '2.31';
 
 /* ---- (v2.25) Màu tuyến giao: tô cùng màu cho các đơn đi cùng hướng ---- */
 const TUYEN = [
@@ -2158,6 +2159,7 @@ function tetSp() {
 async function loadTet(force) {
   const c = tetCfg(), key = c.year + '|' + c.tu + '|' + c.soNgay;
   if (!force && S.tet.data && S.tet.key === key) return;
+  if (force || !S.tet.data) S.quaCu = {};
   const d = await api('getTet', { tu: c.tu, den: tetDen(c), mua: c.year });
   S.tet = { key, data: d };
 }
@@ -2251,7 +2253,7 @@ async function renderTet() {
   const all = tetAll(), years = Object.keys(all.ds).sort();
   let h = `<div class="seg"><button class="${S.tetView === 'qua' ? '' : 'on'}" data-act="tetView" data-k="don">🧧 Đơn Tết</button><button class="${S.tetView === 'qua' ? 'on' : ''}" data-act="tetView" data-k="qua">🎁 Quà Tết khách</button></div>`;
   h += years.length > 1 ? `<div class="seg muc">${years.map(y => `<button class="${y === c.year ? 'on' : ''}" data-act="tetMua" data-k="${esc(y)}">Tết ${esc(y)}${y === all.cur ? ' ★' : ''}</button>`).join('')}</div>` : '';
-  if (S.tetView === 'qua') { main().innerHTML = h + quaHtml(c); return; }
+  if (S.tetView === 'qua') { main().innerHTML = h + quaHtml(c); run(quaTaiCu); return; }
   const T = tetData(), P = tetPlan(T), pm = prodMap(), sp = tetSp(), den = tetDen(c);
   const dau = r3(P.tot.me * c.dauMe), can = c.lCan > 0 ? Math.ceil(dau / c.lCan - 1e-9) : 0;
   const TX = tetThung(T);
@@ -2349,12 +2351,57 @@ function quaKhach() {
   Object.values(quaLuu()).forEach(r => { if (!co.has(r.khachId)) ds.push({ id: r.khachId, ten: r.tenKhach, sdt: '', diaChi: '(khách đã xóa)' }); });
   return ds.sort((a, b) => String(a.ten).localeCompare(String(b.ten), 'vi'));
 }
+// (v2.31) Quà các mùa trước (tối đa 3 mùa gần nhất) để xem lại khi chọn quà. S.quaCu[năm] = {khachId: chữ đã lưu}
+const quaNamCu = () => Object.keys(tetAll().ds).filter(y => y < tetYear()).sort().reverse().slice(0, 3);
+const quaCuOf = (y, id) => quaDoc((S.quaCu[y] || {})[id]);
+const quaMap = rows => { const m = {}; (rows || []).forEach(r => m[r.khachId] = r.noiDung); return m; };
+let quaDangTai = null;
+function quaTaiCu() {
+  if (quaDangTai) return quaDangTai.then(quaTaiCu);
+  const thieu = quaNamCu().filter(y => !S.quaCu[y]);
+  if (!thieu.length) return Promise.resolve();
+  const kho = S.quaCu;
+  // Khoảng ngày rất xa: chỉ lấy quà, không kéo đơn hàng về
+  quaDangTai = Promise.all(thieu.map(async y => { kho[y] = quaMap((await api('getTet', { tu: '2999-01-01', den: '2999-01-01', mua: y })).quaTet); }))
+    .finally(() => { quaDangTai = null; });
+  return quaDangTai.then(() => {
+    const w = $('.qua-wrap'), y = w ? w.scrollTop : 0;
+    if (!w) return;
+    $('#quaList').innerHTML = quaListHtml();
+    if ($('.qua-wrap')) $('.qua-wrap').scrollTop = y;
+  });
+}
+const quaChu = q => QUA_LOAI.filter(l => l.k in q.co).map(l => l.ic + ' ' + l.ten + (quaSo(l, q.co[l.k]) ? ' ' + quaSo(l, q.co[l.k]) + ' ' + l.dv : '')).concat(q.note ? '📝 ' + q.note : []).join(' · ');
+// Chép quà mùa trước cho những khách mùa này chưa có quà
+async function quaChepHet() {
+  const y = quaNamCu()[0], mua = tetYear();
+  await quaTaiCu();
+  if (tetYear() !== mua || S.tetView !== 'qua' || !$('#quaList')) return;
+  const luu = quaLuu(), ds = quaKhach().filter(c => !quaCo(quaOf(c.id, luu)) && quaCo(quaCuOf(y, c.id)));
+  if (!ds.length) return toast('Không có khách nào cần chép');
+  if (!confirm(`Chép quà Tết ${y} cho ${ds.length} khách chưa có quà? Khách đã chọn quà thì giữ nguyên.`)) return;
+  ds.forEach(c => quaNhap(c.id, quaCuOf(y, c.id)));
+  quaVeLai(); toast('Đã chép – kiểm tra, sửa lại rồi bấm Lưu quà Tết');
+}
+function quaXoaHet() {
+  const y = tetYear(), luu = quaLuu(), ds = quaKhach().filter(c => quaCo(quaOf(c.id, luu)));
+  if (!ds.length) return toast('Bảng đang trống');
+  if (!confirm(`Bỏ hết quà Tết ${y} của ${ds.length} khách để chọn lại?\nQuà các năm khác vẫn giữ nguyên. Bấm "Lưu quà Tết" thì mới xóa thật.`)) return;
+  ds.forEach(c => quaNhap(c.id, { co: {}, note: '' }));
+  quaVeLai();
+}
+function quaVeLai() {
+  $('#quaLoc').innerHTML = quaLocHtml(); $('#quaList').innerHTML = quaListHtml(); quaNut();
+}
 function quaHtml(c) {
-  return `<div class="card"><div class="card-h">🎁 Quà Tết ${esc(c.year)}</div>
+  const cu = quaNamCu()[0];
+  return `<div class="card"><div class="card-h">🎁 Quà Tết ${esc(c.year)}<span class="sp"></span><button class="link" data-act="quaMuaMoi">＋ Mùa Tết mới</button></div>
     <input class="inp" id="quaTim" placeholder="🔍 Tìm tên khách, SĐT…" value="${esc(S.quaQ)}" autocomplete="off">
     <div class="tuyen-bar" style="margin-top:8px" id="quaLoc">${quaLocHtml()}</div>
     <div id="quaList">${quaListHtml()}</div>
-    <p class="hint"><b>Chạm ô</b> để tích / bỏ tích quà. <b>Chạm tên khách</b> để ghi số lượng, số tiền, ghi chú. Xong bấm <b>Lưu quà Tết</b>. Khách không thấy phần này.</p></div>`;
+    <div class="btn-row" style="margin-top:8px">${cu ? `<button class="btn ghost" style="height:38px;padding:0 6px" data-act="quaChepHet">📋 Chép quà Tết ${esc(cu)}</button>` : ''}
+      <button class="btn danger" style="height:38px;padding:0 6px" data-act="quaXoaHet">🗑 Bỏ hết, chọn lại</button></div>
+    <p class="hint">${cu ? `Chữ xám <b>"cũ"</b> trong ô là quà Tết ${esc(cu)}. ` : ''}<b>Chạm ô</b> để tích / bỏ tích quà. <b>Chạm tên khách</b> để ghi số lượng, số tiền, ghi chú. Xong bấm <b>Lưu quà Tết</b>. Khách không thấy phần này.</p></div>`;
 }
 // Nút lọc: Tất cả / từng loại quà / chưa có quà, kèm số khách
 function quaLocHtml() {
@@ -2369,8 +2416,9 @@ function quaXem() {
     .map(c => ({ c, q: quaOf(c.id, luu) })).filter(x => !k || (k === 'chua' ? !quaCo(x.q) : k in x.q.co));
 }
 function quaTds(c, q) {
-  return `<td data-act="quaMo" data-id="${esc(c.id)}"><b>${esc(c.ten)}</b>${q.note ? `<small>📝 ${esc(q.note)}</small>` : ''}</td>`
-    + QUA_LOAI.map(l => `<td class="${l.k in q.co ? 'co' : ''}" data-act="quaTick" data-id="${esc(c.id)}" data-k="${l.k}">${l.k in q.co ? quaSo(l, q.co[l.k]) || '✓' : ''}</td>`).join('');
+  const y = quaNamCu()[0], cu = y ? quaCuOf(y, c.id) : { co: {}, note: '' };
+  return `<td data-act="quaMo" data-id="${esc(c.id)}"><b>${esc(c.ten)}</b>${q.note ? `<small>📝 ${esc(q.note)}</small>` : ''}${cu.note ? `<small class="cu">cũ: 📝 ${esc(cu.note)}</small>` : ''}</td>`
+    + QUA_LOAI.map(l => `<td class="${l.k in q.co ? 'co' : ''}" data-act="quaTick" data-id="${esc(c.id)}" data-k="${l.k}">${l.k in q.co ? quaSo(l, q.co[l.k]) || '✓' : ''}${l.k in cu.co ? `<small class="cu">cũ: ${quaSo(l, cu.co[l.k]) || '✓'}</small>` : ''}</td>`).join('');
 }
 function quaTongHtml(ds) {
   return `<tr><td>${ds.length} khách</td>${QUA_LOAI.map(l => {
@@ -2385,14 +2433,18 @@ function quaListHtml() {
     <tbody>${ds.map(x => `<tr>${quaTds(x.c, x.q)}</tr>`).join('')}</tbody><tfoot id="quaTong">${quaTongHtml(ds)}</tfoot></table></div>`;
 }
 // Ghi nháp 1 khách rồi vẽ lại đúng dòng đó (đang lọc thì dòng vừa bỏ tích vẫn đứng yên, lỡ tay còn tích lại được)
-function quaGhi(id, q) {
+function quaNhap(id, q) {
   const moi = quaGhep(q);
   if (moi === quaGhep(quaDoc((quaLuu()[id] || {}).noiDung))) delete S.quaDraft[id]; else S.quaDraft[id] = moi;
+}
+function quaNut() { if (Object.keys(S.quaDraft).length) showSaveBar('Lưu quà Tết', saveQua); else hideSaveBar(); }
+function quaGhi(id, q) {
+  quaNhap(id, q);
   const td = [...document.querySelectorAll('.quab td[data-act="quaMo"]')].find(x => x.dataset.id === id);
   if (td) td.parentNode.innerHTML = quaTds(quaKhach().find(c => c.id === id), q);
   $('#quaLoc').innerHTML = quaLocHtml();
   if ($('#quaTong')) $('#quaTong').innerHTML = quaTongHtml(quaXem());
-  if (Object.keys(S.quaDraft).length) showSaveBar('Lưu quà Tết', saveQua); else hideSaveBar();
+  quaNut();
 }
 function quaTick(id, k) {
   const q = quaOf(id, quaLuu());
@@ -2409,7 +2461,15 @@ function openQua(id) {
       <input class="inp ${l.k === 'tien' ? 'money' : 'qin'}" inputmode="${l.k === 'tien' ? 'numeric' : 'decimal'}" id="qs_${l.k}" data-quaso="${l.k}" value="${quaSo(l, q.co[l.k])}" placeholder="Số lượng" autocomplete="off"><span>${l.dv}</span></div>`).join('')}
     <label class="lbl">Ghi chú (quà khác, loại bia…)</label><textarea class="inp" id="quaNote" rows="2" maxlength="700">${esc(q.note)}</textarea>
     <p class="hint">Không bắt buộc ghi số lượng, chỉ tích cũng được.</p>
+    ${quaNamCu().length ? '<div class="sec-t">🕘 Quà các năm trước</div>' + quaNamCu().map(y => { const cu = quaCuOf(y, id);
+      return `<div class="kv"><span><b>Tết ${esc(y)}</b><br>${!S.quaCu[y] ? 'Chưa tải được, đóng ra mở lại' : esc(quaChu(cu)) || '<span class="muted">Không có</span>'}</span>${quaCo(cu) ? `<button class="link" data-act="quaChep" data-id="${esc(id)}" data-k="${esc(y)}">Chọn giống</button>` : ''}</div>`; }).join('') : ''}
   </div><div class="sheet-foot"><button class="btn full" data-act="quaXong" data-id="${esc(id)}">Xong</button></div>`);
+}
+// Điền form theo quà của 1 mùa trước (vẫn sửa được trước khi bấm Xong)
+function quaChep(id, y) {
+  const q = quaCuOf(y, id);
+  QUA_LOAI.forEach(l => { $('#qc_' + l.k).checked = l.k in q.co; $('#qs_' + l.k).value = quaSo(l, q.co[l.k]); });
+  $('#quaNote').value = q.note;
 }
 function quaXong(id) {
   const co = {};
@@ -2426,6 +2486,7 @@ async function saveQua() {
     .concat(Object.keys(gui).filter(id => gui[id].trim()).map(id => ({ khachId: id, tenKhach: ten[id] || '', noiDung: gui[id].trim() })));
   // Chữ gõ thêm trong lúc đang lưu thì giữ lại để lưu lần sau
   Object.keys(gui).forEach(id => { if (S.quaDraft[id] === gui[id]) delete S.quaDraft[id]; });
+  if (S.quaCu[mua]) S.quaCu[mua] = quaMap(data.quaTet);
   if (!Object.keys(S.quaDraft).length) hideSaveBar();
   toast('Đã lưu quà Tết');
 }
@@ -3081,6 +3142,10 @@ const ACT = {
   quaTick: el => quaTick(el.dataset.id, el.dataset.k),
   quaMo: el => openQua(el.dataset.id),
   quaXong: el => quaXong(el.dataset.id),
+  quaChep: el => quaChep(el.dataset.id, el.dataset.k),
+  quaChepHet: () => run(quaChepHet),
+  quaXoaHet: () => quaXoaHet(),
+  quaMuaMoi: () => { if (!confirmLeave()) return; renderTet(); openTetNewMua(); },
   nghiSua: () => openNghi(),
   nghiLuu: () => run(saveNghi),
   tetMua: el => { if (!confirmLeave()) return; S.tetMua = el.dataset.k; main().scrollTop = 0; renderTet(); },
