@@ -510,7 +510,7 @@ const S = {
   tab: 'home', date: todayStr(),
   master: null, day: null, dayDate: null,
   nhapDraft: {}, nhapDirty: false,
-  tetView: 'don', quaDraft: {}, quaQ: '', quaLoc: '', quaCu: {},
+  tetView: 'don', quaDraft: {}, quaQ: '', quaLoc: '', quaCu: {}, kho: null, khoN: 40,
   chiDraft: null, thueShipDraft: 0, chiDirty: false,
   route: null, routeDirty: false,
   rep: { mode: 'tuan', anchor: todayStr(), data: null, key: '', ho: 'LN' },
@@ -703,7 +703,7 @@ function confirmLeave() {
 }
 
 /* =================== ĐIỀU HƯỚNG =================== */
-const TITLES = { giathanh: 'Giá thành', tet: 'Kế hoạch Tết', home: 'Trang chủ', don: 'Đơn hàng', lotrinh: 'Lộ trình giao', chi: 'Chi trong ngày', baocao: 'Báo cáo', danhmuc: 'Danh mục' };
+const TITLES = { kho: 'Kho lạnh', giathanh: 'Giá thành', tet: 'Kế hoạch Tết', home: 'Trang chủ', don: 'Đơn hàng', lotrinh: 'Lộ trình giao', chi: 'Chi trong ngày', baocao: 'Báo cáo', danhmuc: 'Danh mục' };
 const DAY_TABS = ['don', 'lotrinh', 'chi'];
 
 // dm: mở thẳng mục con của Danh mục (sp / kh / cd / st); no: chỉ khách còn nợ
@@ -749,7 +749,7 @@ async function render() {
     try { await loadDay(); } catch (e) { main().innerHTML = `<div class="alert red">${esc(e.message)}</div><button class="btn full" data-act="refresh">Thử lại</button>`; return; }
     if (!DAY_TABS.includes(S.tab)) return;
   }
-  ({ giathanh: renderGiaThanh, tet: renderTet, don: renderDon, lotrinh: renderLoTrinh, chi: renderChi, baocao: renderBaoCao, danhmuc: renderDanhMuc })[S.tab]();
+  ({ kho: renderKho, giathanh: renderGiaThanh, tet: renderTet, don: renderDon, lotrinh: renderLoTrinh, chi: renderChi, baocao: renderBaoCao, danhmuc: renderDanhMuc })[S.tab]();
 }
 
 function showSaveBar(label, fn) {
@@ -807,6 +807,7 @@ const HOME_ICON = {
   tet: '<path d="M12 2v2.5M9.5 4.5h5"/><path d="M6.5 7.5h11"/><path d="M6.5 7.5C4.6 9 4 10.9 4 12.5S4.6 16 6.5 17.5h11c1.9-1.5 2.5-3.4 2.5-5s-.6-3.5-2.5-5"/><path d="M10 7.8c-.9 1.4-1.3 3-1.3 4.7s.4 3.3 1.3 4.7M14 7.8c.9 1.4 1.3 3 1.3 4.7s-.4 3.3-1.3 4.7"/><path d="M12 17.5v2.5M10.5 22h3"/>',
   cd: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   giathanh: '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6.5h8v3H8z"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/>',
+  kho: '<path d="M12 2.5v19M4 7l16 10M20 7 4 17"/><path d="M9.5 4 12 6.3 14.5 4M9.5 20l2.5-2.3 2.5 2.3"/>',
   no: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
   st: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
@@ -831,6 +832,7 @@ function renderHome() {
     ['tet', 'Đơn Tết', '', '', '#c81e1e', '#ffe9e3', `Tết ${tetAll().cur}`],
     ['danhmuc', 'Khách hàng', 'kh', '', '#1d5f99', '#e8f1fa', `${custs.length} khách`],
     ['danhmuc', 'Sản phẩm', 'sp', '', '#b26a00', '#fff1dc', `${activeProducts().length} loại`],
+    ['kho', 'Kho lạnh', '', '', '#0369a1', '#e0f2fe', 'bò 41 · 46'],
     ['giathanh', 'Giá thành', '', '', '#0f766e', '#e0f2f1', 'bò né · bít'],
     ['lotrinh', 'Lộ trình', '', '', '#c2410c', '#ffece3', 'giao hàng'],
     ['chi', 'Chi tiêu', '', '', '#7c3aed', '#f1eafe', 'trong ngày'],
@@ -851,6 +853,7 @@ function renderHome() {
     </div>
     ${thieu ? `<div class="alert red" style="margin-top:12px"><b>⚠️ Thiếu hàng ${isToday ? 'hôm nay' : 'ngày ' + esc(dmy(S.date))} – cần nhập thêm:</b><div class="chips">${thieu}</div>
       <button class="btn" style="height:32px;margin-top:8px" data-act="goTo" data-tab="don">Mở bảng đơn để nhập hàng</button></div>` : ''}
+    ${khoTonHtml(true)}
     <div class="home-h">Chức năng</div>
     <div class="tiles">${tiles.map(([t, l, dm, no, c, b, sub]) =>
       `<button class="tile" style="--tc:${c};--tb:${b}" data-act="goTo" data-tab="${t}"${dm ? ` data-dm="${dm}"` : ''}${no ? ` data-no="1"` : ''}>
@@ -1142,7 +1145,7 @@ function refreshOrderCalc() {
   const el = $('#fTotal'); if (el) el.textContent = money(total) + ' đ';
 }
 
-const APP_VERSION = '2.31';
+const APP_VERSION = '2.32';
 
 /* ---- (v2.25) Màu tuyến giao: tô cùng màu cho các đơn đi cùng hướng ---- */
 const TUYEN = [
@@ -2116,6 +2119,92 @@ function reportHtml(d) {
       </tbody><tfoot><tr><td>Tổng tiền</td><td>${money(d.fixedTotal)}</td></tr></tfoot></table></div></div>`;
   }
   return h;
+}
+
+/* =================== KHO LẠNH (v2.32) =================== */
+// Thùng thịt bò mã 41 / 46, chủ tự nhập tồn đầu kỳ + nhập + xuất. Không liên quan kho thành phẩm ở bảng đơn.
+const KHO_KG = 20; // 1 thùng = 20 kg
+const KHO_LOAI = { nhap: ['📥 Nhập kho', 'Hàng về nhập kho', '+'], xuat: ['📤 Xuất kho', 'Xuất kho', '−'], dauky: ['📌 Tồn đầu kỳ', 'Tồn đầu kỳ', '='] };
+// Khung tồn: dùng cho Trang chủ (home) và đầu trang Kho lạnh
+function khoTonHtml(home) {
+  const k = S.master && S.master.khoLanh;
+  if (!k) return home ? '' : '<div class="alert yellow">Chưa có kho lạnh trên máy chủ. Cập nhật Code.gs (Triển khai phiên bản mới) rồi bấm ⟳.</div>';
+  const o = (ma, v) => `<div${home ? ' data-act="goTo" data-tab="kho"' : ''}><small>Bò mã ${ma}</small><b class="${v < 0 ? 'neg' : ''}">${fq0(v)}</b><small>thùng · ${fq0(v * KHO_KG)} kg</small></div>`;
+  return `<div class="card"><div class="card-h">❄️ Tồn kho lạnh<span class="sp"></span>${home ? '<button class="link" data-act="goTo" data-tab="kho">Xem lịch sử ›</button>' : ''}</div>
+    <div class="tet-big">${o('41', k.t41)}${o('46', k.t46)}</div>
+    ${k.tuNgay ? '' : '<div class="alert yellow" style="margin:8px 0 0">Chưa nhập tồn đầu kỳ. <button class="link" data-act="khoMo" data-k="dauky">Nhập ngay</button></div>'}
+    <div class="btn-row" style="margin-top:10px"><button class="btn blue" style="height:40px" data-act="khoMo" data-k="nhap">📥 Nhập kho</button><button class="btn" style="height:40px" data-act="khoMo" data-k="xuat">📤 Xuất kho</button></div></div>`;
+}
+function setKho(d) {
+  S.kho = d; S.master.khoLanh = d.ton; setMaster(S.master);
+}
+async function renderKho() {
+  if (!S.kho && S.master.khoLanh) {
+    main().innerHTML = '<div class="skel"></div><div class="skel" style="margin-top:12px;height:200px"></div>';
+    try { setKho(await api('getKhoLanh')); } catch (e) { if (S.tab === 'kho') main().innerHTML = `<div class="alert red">${esc(e.message)}</div><button class="btn full" data-act="refresh">Thử lại</button>`; return; }
+    if (S.tab !== 'kho') return;
+  }
+  if (!S.kho) { main().innerHTML = khoTonHtml(false); return; }
+  const rows = S.kho.rows, th = todayStr().slice(0, 7);
+  const tong = (loai, f) => fq0(rows.filter(r => r.loai === loai && r.ngay.startsWith(th)).reduce((s, r) => s + num(r[f]), 0));
+  let h = khoTonHtml(false) + `<div class="card"><div class="card-h">Tháng ${+th.slice(5)}/${th.slice(0, 4)}</div>
+    <table class="tbl"><thead><tr><th></th><th>Mã 41</th><th>Mã 46</th></tr></thead><tbody>
+    <tr><td>Đã nhập (thùng)</td><td>${tong('nhap', 'sl41')}</td><td>${tong('nhap', 'sl46')}</td></tr>
+    <tr><td>Đã xuất (thùng)</td><td>${tong('xuat', 'sl41')}</td><td>${tong('xuat', 'sl46')}</td></tr></tbody></table></div>
+    <div class="card"><div class="card-h">Lịch sử kho<span class="sp"></span><button class="link" data-act="khoMo" data-k="dauky">📌 Nhập tồn đầu kỳ</button></div>`;
+  if (!rows.length) h += '<div class="empty" style="padding:14px">Chưa có phiếu nào. Bấm "Nhập tồn đầu kỳ" để bắt đầu.</div>';
+  else h += `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Ngày</th><th>Mã 41</th><th>Mã 46</th><th>Còn 41</th><th>Còn 46</th></tr></thead><tbody>
+    ${rows.slice(0, S.khoN).map(r => { const L = KHO_LOAI[r.loai] || KHO_LOAI.nhap, sl = v => num(v) || r.loai === 'dauky' ? `<b class="${r.loai === 'xuat' ? 'owe' : r.loai === 'nhap' ? 'paid' : ''}">${L[2]}${fq0(v)}</b>` : '';
+      return `<tr data-act="khoSua" data-id="${esc(r.id)}"><td><b>${esc(dmy(r.ngay))}</b><br><small class="muted">${L[0]}${r.ghiChu ? '<br>' + esc(r.ghiChu.length > 24 ? r.ghiChu.slice(0, 24) + '…' : r.ghiChu) : ''}</small></td><td>${sl(r.sl41)}</td><td>${sl(r.sl46)}</td><td class="${r.con41 < 0 ? 'neg' : ''}">${fq0(r.con41)}</td><td class="${r.con46 < 0 ? 'neg' : ''}">${fq0(r.con46)}</td></tr>`; }).join('')}
+    </tbody></table></div>${rows.length > S.khoN ? '<button class="btn ghost full" style="margin-top:8px" data-act="khoThem">Xem thêm</button>' : ''}`;
+  h += '<p class="hint">Chạm vào 1 dòng để sửa hoặc xóa. "Còn" = số thùng còn lại sau phiếu đó. 1 thùng = ' + KHO_KG + ' kg.</p></div>';
+  main().innerHTML = h;
+}
+function openKho(loai, id) {
+  const r = id ? S.kho.rows.find(x => x.id === id) : null, k = S.master.khoLanh;
+  if (id && !r) return;
+  const L = KHO_LOAI[r ? r.loai : loai], dk = (r ? r.loai : loai) === 'dauky';
+  // Số 0 của tồn đầu kỳ vẫn hiện "0" cho rõ
+  const v = f => r ? (dk ? fq0(r[f]).replace(/\./g, '') : qIn(r[f])) : '';
+  const o = (ma, f) => `<div><label class="lbl">Bò mã ${ma} (thùng)</label><input class="inp qin" inputmode="decimal" id="kl${ma}" value="${v(f)}" placeholder="0" style="font-size:18px;font-weight:700;text-align:center" autocomplete="off"></div>`;
+  openSheet(`<div class="sheet-head"><h3>${r ? 'Sửa: ' : ''}${L[1]}</h3><button class="x" data-act="closeSheet">✕</button></div><div class="sheet-body">
+    <p class="hint" style="margin-top:0">Đang tồn: mã 41 <b>${fq0(k.t41)}</b> thùng · mã 46 <b>${fq0(k.t46)}</b> thùng</p>
+    <div class="row2">${o('41', 'sl41')}${o('46', 'sl46')}</div>
+    <p class="hint" id="klKg"></p>
+    <label class="lbl">Ngày</label><input class="inp" type="date" id="klNgay" value="${esc(r ? r.ngay : todayStr())}">
+    <label class="lbl">Ghi chú</label><input class="inp" id="klNote" maxlength="300" value="${esc(r ? r.ghiChu : '')}" autocomplete="off">
+    ${dk ? '<p class="hint">Là số thùng có trong kho lúc <b>đầu ngày</b> đã chọn, trước khi nhập / xuất trong ngày. App tính tồn lại từ số này; các phiếu trước ngày đó chỉ để xem lại.</p>' : ''}
+    ${r ? `<button class="btn danger full" style="margin-top:14px" data-act="khoXoa" data-id="${esc(r.id)}">Xóa phiếu này</button>` : ''}
+  </div><div class="sheet-foot"><button class="btn full" data-act="khoLuu" data-k="${r ? r.loai : loai}" data-id="${esc(r ? r.id : '')}">Lưu</button></div>`);
+  khoKg();
+}
+function khoKg() {
+  const a = num($('#kl41').value), b = num($('#kl46').value);
+  $('#klKg').textContent = `= ${fq0(a * KHO_KG)} kg mã 41 · ${fq0(b * KHO_KG)} kg mã 46`;
+}
+async function saveKho(btn) {
+  const loai = btn.dataset.k, id = btn.dataset.id, ton = S.master.khoLanh;
+  const row = { id, loai, ngay: $('#klNgay').value, sl41: num($('#kl41').value), sl46: num($('#kl46').value), ghiChu: $('#klNote').value.trim() };
+  if (!row.ngay) return toast('Chưa chọn ngày', true);
+  if (row.ngay > todayStr() && !confirm('Ngày đã chọn là ngày trong tương lai. Vẫn lưu?')) return;
+  if (row.sl41 < 0 || row.sl46 < 0) return toast('Số thùng không được âm', true);
+  if (loai !== 'dauky') {
+    if (!row.sl41 && !row.sl46) return toast('Chưa nhập số thùng', true);
+    if (ton.tuNgay && row.ngay < ton.tuNgay && !confirm(`Ngày này trước ngày tồn đầu kỳ (${dmy(ton.tuNgay)}) nên KHÔNG làm thay đổi số tồn hiện tại. Vẫn lưu?`)) return;
+    if (loai === 'xuat' && !(ton.tuNgay && row.ngay < ton.tuNgay)) {
+      const cu = id ? S.kho.rows.find(x => x.id === id) : null, tinh = cu && !(ton.tuNgay && cu.ngay < ton.tuNgay) ? cu : { sl41: 0, sl46: 0 };
+      const am = [['41', ton.t41 + num(tinh.sl41), row.sl41], ['46', ton.t46 + num(tinh.sl46), row.sl46]].filter(x => x[2] && x[2] > r3(x[1]));
+      if (am.length && !confirm(am.map(x => `Mã ${x[0]}: trong kho còn ${fq0(x[1])} thùng, bạn xuất ${fq0(x[2])} thùng.`).join('\n') + '\nVẫn lưu?')) return;
+    }
+  }
+  await khoGui(btn, 'saveKhoLanh', { row }, 'Đã lưu ' + KHO_LOAI[loai][1].toLowerCase());
+}
+async function khoGui(btn, action, data, msg) {
+  btn.disabled = true;
+  try { setKho(await api(action, data)); } finally { btn.disabled = false; }
+  closeSheet();
+  if (S.tab === 'kho') renderKho(); else if (S.tab === 'home') renderHome();
+  toast(`${msg} · còn 41: ${fq0(S.kho.ton.t41)}, 46: ${fq0(S.kho.ton.t46)} thùng`);
 }
 
 /* =================== KẾ HOẠCH TẾT =================== */
@@ -3133,6 +3222,11 @@ const ACT = {
     : /\.ra$/.test(el.dataset.p) ? { ten: '', kg: 0, spId: '' } : { ten: '', kg: 0, gia: 0 })),
   gtDel: el => { if (el.dataset.p === 'ct' && !confirm('Xóa công thức này?')) return; gtEditList(el.dataset.p, arr => arr.splice(+el.dataset.i, 1)); },
   gtApply: el => gtApply(el),
+  khoMo: el => openKho(el.dataset.k),
+  khoSua: el => openKho('', el.dataset.id),
+  khoLuu: el => run(() => saveKho(el)),
+  khoXoa: el => { if (confirm('Xóa phiếu này? Số tồn sẽ tính lại.')) run(() => khoGui(el, 'deleteKhoLanh', { id: el.dataset.id }, 'Đã xóa')); },
+  khoThem: () => { S.khoN += 100; renderKho(); },
   tetCfg: () => openTetCfg(),
   tetCfgSave: () => run(saveTetCfg),
   tetNewMua: () => openTetNewMua(),
@@ -3161,7 +3255,7 @@ const ACT = {
   tetSave: el => saveTetForm(el),
   tetDel: () => run(deleteTetForm),
   clearNo: () => { S.custNo = false; renderDanhMuc(); },
-  refresh: () => run(async () => { if (!confirmLeave()) return; await loadMaster(true); S.day = null; S.hist = {}; S.tet.key = ''; S.rep.key = ''; S.cn.key = ''; S.fixedDraft = null; await render(); toast('Đã tải lại dữ liệu'); }),
+  refresh: () => run(async () => { if (!confirmLeave()) return; await loadMaster(true); S.day = null; S.hist = {}; S.tet.key = ''; S.kho = null; S.rep.key = ''; S.cn.key = ''; S.fixedDraft = null; await render(); toast('Đã tải lại dữ liệu'); }),
   prevDay: () => goDate(addDays(S.date, -1)),
   nextDay: () => goDate(addDays(S.date, 1)),
   today: () => goDate(todayStr()),
@@ -3382,6 +3476,7 @@ document.addEventListener('input', e => {
   if (t.id === 'cDgTim') { const q = t.value.trim().toLowerCase(); document.querySelectorAll('#cDgList [data-dgten]').forEach(r => r.style.display = !q || r.dataset.dgten.includes(q) ? '' : 'none'); return; }
   if (t.classList.contains('money')) { const d = t.value.replace(/[^\d]/g, ''); t.value = d ? Number(d).toLocaleString('vi-VN') : ''; }
   if (ds.quaso !== undefined) { if (t.value.trim()) $('#qc_' + ds.quaso).checked = true; return; }
+  if (t.id === 'kl41' || t.id === 'kl46') { khoKg(); return; }
   if (t.id === 'quaTim') { S.quaQ = t.value; $('#quaList').innerHTML = quaListHtml(); return; }
   if (ds.nhap !== undefined) { S.nhapDraft[ds.nhap] = num(t.value); S.nhapDirty = true; updateFooter(); showSaveBar('Lưu nhập kho', saveNhap); return; }
   if (ds.sl !== undefined && S.form) { const v = num(t.value); if (ds.sl === '__tx') { S.form.slThungXop = v; S.form.txManual = true; } else S.form.items[ds.sl].sl = v; refreshOrderCalc(); return; }
