@@ -88,6 +88,9 @@ tr.pay-all td{color:var(--red);font-size:19px;border-top:2px solid var(--ink)}
 .chopick{display:flex;flex-wrap:wrap;gap:8px}
 .chopick .btn{flex:1 1 140px;height:auto;min-height:46px;padding:8px 12px;line-height:1.25;font-size:15px}
 .chopick .btn small{font-weight:400;opacity:.85}
+.nghi{border-color:#f3b4ae;background:#fff7f6}
+.nghi h2{color:#c81e1e}
+.nghi .nd{white-space:pre-line}
 .giup{border-color:#f0c36d;background:#fff8e6}
 </style>
 </head>
@@ -191,6 +194,7 @@ async function sharePhieu(ph, ten) {
     + (M.zalo ? `<a class="btn ghost full zl" href="https://zalo.me/${esc(M.zalo)}" target="_blank" rel="noopener">💬 Mở Zalo cửa hàng</a>` : '');
 }
 
+const TB_GIAO = 'Lên đơn hôm nay hôm sau giao hàng. Thứ 7 và chủ nhật lên đơn qua thứ 2 giao hàng.';
 const XE_NOTE ='Phí xe tạm tính – cửa hàng trả trước cho nhà xe và sẽ cập nhật theo phí thực tế nhà xe thu.';
 let EDIT = null; // đơn đang sửa {id, ma, ngay, ghiChu, items}
 // Máy khách nhớ các đơn đã gửi (id + mã sửa) để sửa / hủy khi cửa hàng chưa chốt
@@ -331,9 +335,16 @@ async function chonKhach(id) {
 }
 const addD = (s, n) => { const [y, m, d] = String(s).split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.toISOString().slice(0, 10); };
 
+// (v2.28) Thông báo nghỉ Tết – chỉ có khi cửa hàng bật trong app
+function nghiHtml() {
+  const n = M.nghiTet;
+  if (!n) return '';
+  return `<div class="card nghi"><h2>📢 Thông báo nghỉ Tết</h2>${n.tu && n.den ? `<p style="margin:0 0 6px"><b>Nghỉ từ ${dmy(n.tu)} đến hết ${dmy(n.den)}</b></p>` : ''}<div class="nd">${esc(n.noiDung)}</div></div>`;
+}
+
 function render() {
   const c = M.customer;
-  let h = '';
+  let h = nghiHtml();
   if (EDIT) h += `<div class="card editing"><b>✏️ Đang sửa đơn ngày ${ddmm(EDIT.ngay)}</b><div class="hint">Đổi số lượng rồi bấm <b>Cập nhật đơn</b>.</div>
       <button class="btn ghost sm" id="stopEdit" style="margin-top:8px">Bỏ sửa</button></div>`;
   const G = M.datGiup;
@@ -356,7 +367,7 @@ function render() {
   h += `<div class="card"><h2 style="text-align:center;color:${TET ? '#c81e1e' : 'var(--pri-d)'}">${TET ? 'Nhập tổng số lượng Tết' : 'Chọn số lượng rồi bấm gửi đơn'}</h2>${M.products.map(p => `<div class="prow" data-row="${esc(p.id)}"><div class="pinfo"><div class="pn">${esc(p.ten)}</div><div class="pp">${money(p.gia)} đ / ${esc(p.donVi)}</div></div>
       <div class="stepper"><button data-d="-1" data-id="${esc(p.id)}">−</button><input inputmode="decimal" data-q="${esc(p.id)}" placeholder="0" value="${qty[p.id] ? String(qty[p.id]).replace('.', ',') : ''}"><button data-d="1" data-id="${esc(p.id)}">+</button></div></div>`).join('')}</div>
     <div class="card">${TET ? '' : `<div class="nhan"><span>Nhận hàng dự kiến</span><span>${dmy(M.ngayNhan || M.homNay)}</span></div>
-      <p class="hint" style="margin:6px 0 0">${M.gioChot > 0 ? `Đặt trước ${fq(M.gioChot)}h trưa: nhận hàng hôm sau. Đặt từ ${fq(M.gioChot)}h trở đi: đơn tính sang ngày hôm sau.` : 'Đặt hôm nay – nhận hàng hôm sau.'} Chủ nhật nghỉ.</p>`}
+      <p class="hint" style="margin:6px 0 0">${TB_GIAO}</p>`}
       <label class="lbl">Ghi chú cho cửa hàng</label><textarea class="inp" id="note" rows="2" placeholder="Vui lòng gọi trực tiếp Zalo: xin cảm ơn..."></textarea>
       <input class="hp" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
       </div>
@@ -482,6 +493,7 @@ $('#send').addEventListener('click', async () => {
       <div class="thanks">Cảm ơn quý khách: <b>${esc(r.tenKhach || (M.customer && M.customer.ten) || req.ten || '')}</b></div>
       ${r.datGiupBoi ? `<div class="hint" style="margin:-2px 0 8px">👤 ${esc(r.datGiupBoi)} đặt giúp</div>` : ''}
       <div class="nhan"><span>Nhận hàng dự kiến</span><span>${dmy(r.ngayNhan || r.ngay)}</span></div>
+      <p class="hint" style="margin:6px 0 0;text-align:left">${TB_GIAO}</p>
       <div class="billbox"><table>${M.products.filter(p => num(qty[p.id]) > 0).map(p => `<tr><td>${esc(p.ten)}</td><td>${String(qty[p.id]).replace('.', ',')} ${esc(p.donVi)}</td></tr>`).join('')}
       <tr><td>Tiền hàng</td><td>${money(r.tongHang)}</td></tr>
       ${r.thungXop ? `<tr><td>Thùng xốp${r.slThungXop ? ` (${r.slThungXop} thùng)` : ''}</td><td>${money(r.thungXop)}</td></tr>` : ''}
